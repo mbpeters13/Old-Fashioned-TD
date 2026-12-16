@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Old Fashioned TD</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <div class="pstats" id="stats-me"></div>
+    <div id="clock"></div>
+    <div class="pstats right" id="stats-them"></div>
+  </header>
+
+  <main>
+    <canvas id="board" width="1280" height="720"></canvas>
+  </main>
+
+  <footer id="panel">
+    <section>
+      <h2>Build <small>(keys 1–4, then click your side)</small></h2>
+      <div id="build" class="buttons"></div>
+    </section>
+    <section>
+      <h2>Send monsters <small>(keys Q W E R)</small></h2>
+      <div id="send" class="buttons"></div>
+    </section>
+    <section id="selected">
+      <h2>Selected tower</h2>
+      <div id="selected-body" class="hint">Click one of your towers to upgrade or sell it.</div>
+    </section>
+  </footer>
+
+  <div id="toast"></div>
+
+  <div id="start" class="overlay">
+    <div class="card">
+      <h1>Old Fashioned TD</h1>
+      <p>Defend your two paths. Spend gold on towers, or send monsters at your opponent to raise your income. First to lose all 20 lives loses.</p>
+      <h3>Choose your faction</h3>
+      <div id="factions"></div>
+      <p class="hint">Opponent: computer, random faction. Online play with a friend comes next.</p>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="card">
+      <h1 id="end-title"></h1>
+      <p id="end-text"></p>
+      <button id="again">Play again</button>
+    </div>
+  </div>
+
+  <script src="src/data.js"></script>
+  <script src="src/sim.js"></script>
+  <script src="src/ai.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

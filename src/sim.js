@@ -1,0 +1,372 @@
+// The game simulation. It has no drawing or input code, so the same
+// simulation can later run on the host's browser for online play.
+// Player 0 defends the left side, player 1 the right side.
+(function (TD) {
+  'use strict';
+  const { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MONSTERS, FACTIONS } = TD;
+
+  const COLS = SIDE_W / CELL;
+  const ROWS = H / CELL;
+
+  // ---- geometry helpers -------------------------------------------------
+  function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const x = ax + t * dx - px, y = ay + t * dy - py;
+    return Math.sqrt(x * x + y * y);
+  }
+
+  const PATH_INFO = PATHS.map((pts) => {
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      segs.push({ ax, ay, bx, by, len, start: total });
+      total += len;
+    }
+    return { pts, segs, length: total };
+  });
+
+  function pathPos(pathIndex, d) {
+    const info = PATH_INFO[pathIndex];
+    for (const s of info.segs) {
+      if (d <= s.start + s.len) {
+        const t = (d - s.start) / s.len;
+        return [s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t];
+      }
+    }
+    const last = info.pts[info.pts.length - 1];
+    return [last[0], last[1]];
+  }
+
+  // Cells next to a path can hold towers; cells on a path cannot.
+  const BUILDABLE = [];
+  for (let r = 0; r < ROWS; r++) {
+    BUILDABLE.push([]);
+    for (let c = 0; c < COLS; c++) {
+      const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
+      let min = Infinity;
+      for (const info of PATH_INFO) {
+        for (const s of info.segs) min = Math.min(min, segDist(x, y, s.ax, s.ay, s.bx, s.by));
+      }
+      BUILDABLE[r].push(min > RULES.pathWidth / 2 + 14);
+    }
+  }
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---- the game ---------------------------------------------------------
+  class Game {
+    constructor(factions, seed = 1) {
+      this.t = 0;
+      this.rng = mulberry32(seed);
+      this.nextId = 1;
+      this.players = factions.map((f, i) => ({
+        index: i, faction: f, gold: RULES.startGold, income: RULES.baseIncome,
+        lives: RULES.lives, nextPath: 0, sent: 0, kills: 0,
+      }));
+      this.towers = [];
+      this.monsters = [];
+      this.effects = [];
+      this.queue = [];
+      this.wave = 0;
+      this.nextWaveAt = RULES.firstWaveAt;
+      this.nextIncomeAt = RULES.incomeEvery;
+      this.winner = null; // 0, 1 or 'draw'
+      this.log = [];
+    }
+
+    // ---- player commands (the only way players change the game) ----
+    apply(p, cmd) {
+      if (this.winner !== null) return { ok: false, reason: 'Game over' };
+      const player = this.players[p];
+      if (cmd.type === 'build') return this.build(player, cmd.tower, cmd.col, cmd.row);
+      if (cmd.type === 'upgrade') return this.upgrade(player, cmd.id);
+      if (cmd.type === 'sell') return this.sell(player, cmd.id);
+      if (cmd.type === 'send') return this.send(player, cmd.monster);
+      return { ok: false, reason: 'Unknown command' };
+    }
+
+    canBuildAt(p, col, row) {
+      if (col < 0 || row < 0 || col >= COLS || row >= ROWS) return false;
+      if (!BUILDABLE[row][col]) return false;
+      return !this.towers.some((t) => t.side === p && t.col === col && t.row === row);
+    }
+
+    build(player, type, col, row) {
+      if (!FACTIONS[player.faction].towers.includes(type)) return { ok: false, reason: 'Not your faction\'s tower' };
+      const def = TOWERS[type];
+      if (!this.canBuildAt(player.index, col, row)) return { ok: false, reason: 'Can\'t build there' };
+      if (player.gold < def.cost) return { ok: false, reason: 'Not enough gold' };
+      player.gold -= def.cost;
+      const t = {
+        id: this.nextId++, side: player.index, type, col, row, level: 1, spent: def.cost, cooldown: 0, buff: 1,
+        x: player.index * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
+      };
+      this.towers.push(t);
+      return { ok: true, tower: t };
+    }
+
+    upgradeCost(t) { return Math.round(TOWERS[t.type].cost * RULES.upgradeCostFactor * t.level); }
+
+    upgrade(player, id) {
+      const t = this.towers.find((x) => x.id === id && x.side === player.index);
+      if (!t) return { ok: false, reason: 'No such tower' };
+      if (t.level >= RULES.maxLevel) return { ok: false, reason: 'Already max level' };
+      const cost = this.upgradeCost(t);
+      if (player.gold < cost) return { ok: false, reason: 'Not enough gold' };
+      player.gold -= cost;
+      t.spent += cost;
+      t.level++;
+      return { ok: true };
+    }
+
+    sell(player, id) {
+      const i = this.towers.findIndex((x) => x.id === id && x.side === player.index);
+      if (i < 0) return { ok: false, reason: 'No such tower' };
+      player.gold += Math.floor(this.towers[i].spent * RULES.sellRefund);
+      this.towers.splice(i, 1);
+      return { ok: true };
+    }
+
+    send(player, type) {
+      if (!FACTIONS[player.faction].sends.includes(type)) return { ok: false, reason: 'Not your faction\'s monster' };
+      const def = MONSTERS[type];
+      if (player.gold < def.cost) return { ok: false, reason: 'Not enough gold' };
+      player.gold -= def.cost;
+      player.income += def.income;
+      player.sent++;
+      const side = 1 - player.index;
+      if (def.count === 1) {
+        // A single monster uses one path, alternating each send.
+        this.enqueue(side, player.nextPath, type, player.index, 0);
+        player.nextPath ^= 1;
+      } else {
+        // A group is split evenly across both paths.
+        for (let i = 0; i < def.count; i++) {
+          this.enqueue(side, i % 2, type, player.index, Math.floor(i / 2) * RULES.sendSpacing);
+        }
+      }
+      return { ok: true };
+    }
+
+    enqueue(side, path, type, owner, delay, hpScale = 1) {
+      this.queue.push({ side, path, type, owner, at: this.t + delay, hpScale });
+    }
+
+    // ---- simulation step ----
+    step(dt) {
+      if (this.winner !== null) return;
+      this.t += dt;
+
+      if (this.t >= this.nextIncomeAt) {
+        this.nextIncomeAt += RULES.incomeEvery;
+        for (const p of this.players) p.gold += p.income;
+      }
+      if (this.t >= this.nextWaveAt) {
+        this.nextWaveAt += RULES.waveEvery;
+        this.wave++;
+        const scale = Math.pow(RULES.waveGrowth, this.wave - 1);
+        for (let side = 0; side < 2; side++) {
+          for (let i = 0; i < RULES.waveSize; i++) {
+            this.enqueue(side, i % 2, 'neutral', null, Math.floor(i / 2) * 0.8, scale);
+          }
+        }
+      }
+
+      // Spawn queued monsters whose time has come.
+      for (let i = this.queue.length - 1; i >= 0; i--) {
+        const q = this.queue[i];
+        if (q.at <= this.t) { this.queue.splice(i, 1); this.spawn(q.side, q.path, q.type, q.owner, q.hpScale, 0); }
+      }
+
+      this.updateMonsters(dt);
+      this.updateTowers(dt);
+
+      for (let i = this.effects.length - 1; i >= 0; i--) if (this.effects[i].until <= this.t) this.effects.splice(i, 1);
+
+      const dead = this.players.filter((p) => p.lives <= 0);
+      if (dead.length === 2) this.winner = 'draw';
+      else if (dead.length === 1) this.winner = 1 - dead[0].index;
+    }
+
+    spawn(side, path, type, owner, hpScale, d) {
+      const def = MONSTERS[type];
+      const hp = Math.round(def.hp * hpScale);
+      const m = {
+        id: this.nextId++, side, path, type, owner, d, hp, maxHp: hp,
+        slow: 1, slowUntil: 0, stunUntil: 0, invisible: false, nextInvisAt: this.t + 2 + this.rng() * 2,
+        x: 0, y: 0,
+      };
+      this.place(m);
+      this.monsters.push(m);
+      return m;
+    }
+
+    place(m) {
+      const [lx, ly] = pathPos(m.path, m.d);
+      m.x = m.side * SIDE_W + lx;
+      m.y = ly;
+    }
+
+    updateMonsters(dt) {
+      const ms = this.monsters;
+      for (const m of ms) {
+        const def = MONSTERS[m.type];
+        if (def.regen) m.hp = Math.min(m.maxHp, m.hp + def.regen * dt);
+        if (def.healAura) {
+          for (const o of ms) if (o !== m && o.side === m.side && Math.hypot(o.x - m.x, o.y - m.y) < 70) o.hp = Math.min(o.maxHp, o.hp + def.healAura * dt);
+        }
+        if (def.invisible) {
+          if (!m.invisible && this.t >= m.nextInvisAt) { m.invisible = true; m.nextInvisAt = this.t + 1.5; }
+          else if (m.invisible && this.t >= m.nextInvisAt) { m.invisible = false; m.nextInvisAt = this.t + 4; }
+        }
+      }
+      for (let i = ms.length - 1; i >= 0; i--) {
+        const m = ms[i];
+        const def = MONSTERS[m.type];
+        let speed = def.speed;
+        if (m.slowUntil > this.t) speed *= m.slow; else m.slow = 1;
+        if (m.stunUntil > this.t) speed = 0;
+        for (const o of ms) {
+          const od = MONSTERS[o.type];
+          if (od.speedAura && o !== m && o.side === m.side && Math.hypot(o.x - m.x, o.y - m.y) < 80) { speed *= 1 + od.speedAura; break; }
+        }
+        m.d += speed * dt;
+        if (m.d >= PATH_INFO[m.path].length) {
+          ms.splice(i, 1);
+          this.players[m.side].lives -= def.leak;
+          this.effects.push({ kind: 'leak', side: m.side, until: this.t + 0.6 });
+          continue;
+        }
+        this.place(m);
+      }
+    }
+
+    targetable(m, def) {
+      if (m.invisible || m.hp <= 0) return false;
+      if (MONSTERS[m.type].flying && !def.air) return false;
+      return true;
+    }
+
+    updateTowers(dt) {
+      // War Drum buffs.
+      for (const t of this.towers) t.buff = 1;
+      for (const d of this.towers) {
+        const dd = TOWERS[d.type];
+        if (!dd.buffAura) continue;
+        const r = this.range(d);
+        for (const t of this.towers) if (t !== d && t.side === d.side && Math.hypot(t.x - d.x, t.y - d.y) <= r) t.buff += dd.buffAura * (1 + 0.5 * (d.level - 1));
+      }
+
+      for (const t of this.towers) {
+        const def = TOWERS[t.type];
+        const r = this.range(t);
+        const lvl = Math.pow(RULES.upgradeDamage, t.level - 1);
+
+        if (def.slowAura) {
+          for (const m of this.monsters) {
+            if (m.side === t.side && Math.hypot(m.x - t.x, m.y - t.y) <= r) { m.slow = Math.min(m.slow, def.slowAura); m.slowUntil = this.t + 0.2; }
+          }
+        }
+        if (def.poisonAura) {
+          for (const m of this.monsters.slice()) {
+            if (m.side === t.side && !MONSTERS[m.type].flying && Math.hypot(m.x - t.x, m.y - t.y) <= r) this.damage(m, def.poisonAura * lvl * t.buff * dt, true);
+          }
+        }
+        if (!def.rate) continue;
+
+        t.cooldown -= dt;
+        if (t.cooldown > 0) continue;
+
+        if (def.stun) {
+          const hit = this.monsters.filter((m) => m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - t.x, m.y - t.y) <= r);
+          if (!hit.length) continue;
+          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff); }
+          this.effects.push({ kind: 'ring', x: t.x, y: t.y, r, color: def.color, until: this.t + 0.4 });
+          t.cooldown = def.rate;
+          continue;
+        }
+
+        // Aim at the monster closest to leaking.
+        let target = null;
+        for (const m of this.monsters) {
+          if (m.side !== t.side || !this.targetable(m, def)) continue;
+          if (Math.hypot(m.x - t.x, m.y - t.y) > r) continue;
+          if (!target || m.d / PATH_INFO[m.path].length > target.d / PATH_INFO[target.path].length) target = m;
+        }
+        if (!target) continue;
+        t.cooldown = def.rate;
+        const dmg = def.damage * lvl * t.buff;
+        this.effects.push({ kind: 'shot', x1: t.x, y1: t.y, x2: target.x, y2: target.y, color: def.color, until: this.t + 0.1 });
+
+        if (def.splash) {
+          this.effects.push({ kind: 'ring', x: target.x, y: target.y, r: def.splash, color: def.color, until: this.t + 0.25 });
+          const tx = target.x, ty = target.y;
+          for (const m of this.monsters.slice()) {
+            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg);
+          }
+        } else if (def.chain) {
+          const hitSet = new Set([target]);
+          let cur = target;
+          this.damage(cur, dmg);
+          for (let j = 0; j < def.chain; j++) {
+            let next = null, best = 80;
+            for (const m of this.monsters) {
+              if (hitSet.has(m) || m.side !== t.side || !this.targetable(m, def)) continue;
+              const dd = Math.hypot(m.x - cur.x, m.y - cur.y);
+              if (dd < best) { best = dd; next = m; }
+            }
+            if (!next) break;
+            this.effects.push({ kind: 'shot', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, until: this.t + 0.12 });
+            hitSet.add(next);
+            this.damage(next, dmg * Math.pow(0.7, j + 1));
+            cur = next;
+          }
+        } else {
+          if (def.slowOnHit) { target.slow = Math.min(target.slow, def.slowOnHit); target.slowUntil = this.t + 1.5; }
+          this.damage(target, dmg);
+        }
+      }
+    }
+
+    range(t) { return TOWERS[t.type].range * Math.pow(RULES.upgradeRange, t.level - 1); }
+
+    damage(m, amount, ignoreArmor = false) {
+      if (m.hp <= 0) return;
+      const armor = ignoreArmor ? 0 : MONSTERS[m.type].armor;
+      m.hp -= Math.max(amount * 0.25, amount - armor);
+      if (m.hp <= 0) this.kill(m);
+    }
+
+    kill(m) {
+      const i = this.monsters.indexOf(m);
+      if (i < 0) return;
+      this.monsters.splice(i, 1);
+      const def = MONSTERS[m.type];
+      const defender = this.players[m.side];
+      defender.gold += def.bounty;
+      defender.kills++;
+      this.effects.push({ kind: 'float', x: m.x, y: m.y - 10, text: '+' + def.bounty, until: this.t + 0.8, born: this.t });
+      for (const o of this.monsters) {
+        const od = MONSTERS[o.type];
+        if (od.corpseHeal && o.side === m.side && Math.hypot(o.x - m.x, o.y - m.y) < 80) o.hp = Math.min(o.maxHp, o.hp + od.corpseHeal);
+      }
+      if (def.splitInto) {
+        for (let k = 0; k < def.splitInto.n; k++) this.spawn(m.side, m.path, def.splitInto.type, m.owner, 1, Math.max(0, m.d - k * 12));
+      }
+    }
+  }
+
+  Object.assign(TD, { Game, COLS, ROWS, BUILDABLE, PATH_INFO, pathPos });
+})(globalThis.TD = globalThis.TD || {});

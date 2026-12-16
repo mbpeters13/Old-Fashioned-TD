@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #15130f; color: #eee; font-family: system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+
+#hud { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; background: #221d15; border-bottom: 2px solid #3d3223; gap: 12px; }
+.pstats { display: flex; gap: 16px; font-size: 15px; }
+.pstats.right { justify-content: flex-end; }
+.pstats b { color: #ffd54f; }
+#clock { text-align: center; font-size: 14px; color: #ccc; }
+
+main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px; }
+canvas { max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; background: #000; border: 2px solid #3d3223; border-radius: 4px; cursor: crosshair; }
+
+#panel { display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 12px; padding: 8px 14px 12px; background: #221d15; border-top: 2px solid #3d3223; }
+#panel h2 { font-size: 13px; margin: 0 0 6px; color: #c9b58f; text-transform: uppercase; letter-spacing: 0.04em; }
+#panel h2 small { text-transform: none; color: #8b7e66; font-weight: normal; letter-spacing: 0; }
+.buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+button { font: inherit; color: #eee; background: #3a3022; border: 1px solid #5c4a33; border-radius: 6px; padding: 6px 8px; cursor: pointer; text-align: left; }
+button:hover:not(:disabled) { background: #4a3d2b; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.active { outline: 2px solid #ffd54f; }
+button .name { display: block; font-weight: 600; font-size: 13px; }
+button .meta { display: block; font-size: 12px; color: #c9b58f; }
+button .key { float: right; font-size: 11px; color: #8b7e66; }
+
+.hint { color: #8b7e66; font-size: 13px; }
+#selected-body .row { display: flex; gap: 6px; margin-top: 6px; }
+
+#toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: #4a1f1f; color: #fff; padding: 6px 14px; border-radius: 6px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#toast.show { opacity: 1; }
+
+.overlay { position: fixed; inset: 0; background: rgba(10, 8, 5, 0.85); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.overlay.hidden { display: none; }
+.card { background: #221d15; border: 2px solid #5c4a33; border-radius: 10px; padding: 24px 32px; max-width: 640px; text-align: center; }
+.card h1 { margin: 0 0 8px; color: #ffd54f; font-family: Georgia, serif; font-size: 34px; }
+#factions { display: flex; gap: 12px; justify-content: center; margin: 12px 0; }
+#factions button { width: 170px; text-align: center; padding: 12px; }
+#factions button .name { font-size: 18px; }
+#again { text-align: center; padding: 10px 24px; font-size: 16px; }
