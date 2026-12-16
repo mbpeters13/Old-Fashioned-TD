@@ -38,3 +38,12 @@ button .key { float: right; font-size: 11px; color: #8b7e66; }
 #factions button { width: 170px; text-align: center; padding: 12px; }
 #factions button .name { font-size: 18px; }
 #again { text-align: center; padding: 10px 24px; font-size: 16px; }
+
+#factions button.chosen { outline: 2px solid #ffd54f; background: #4a3d2b; }
+.modes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.modes button { text-align: center; padding: 10px 14px; }
+.join { display: inline-flex; gap: 4px; }
+.join input { font: inherit; width: 140px; padding: 8px; border-radius: 6px; border: 1px solid #5c4a33; background: #15130f; color: #ffd54f; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; }
+#lobby { min-height: 1.4em; }
+#lobby b.code { font-size: 26px; color: #ffd54f; letter-spacing: 0.15em; display: block; margin: 6px 0; }
+#lobby.error { color: #ef9a9a; }

@@ -9,13 +9,13 @@
 
   const RULES = {
     lives: 20,
-    startGold: 150,
+    startGold: 200,
     baseIncome: 10,
     incomeEvery: 10,     // seconds between income payments
-    firstWaveAt: 15,     // seconds before the first neutral wave
+    firstWaveAt: 20,     // seconds before the first neutral wave
     waveEvery: 30,       // seconds between neutral waves
     waveSize: 10,
-    waveGrowth: 1.08,    // neutral monsters get 8% tougher each wave
+    waveGrowth: 1.1,     // neutral monsters get 10% tougher each wave
     sellRefund: 0.7,
     maxLevel: 3,
     upgradeCostFactor: 0.75, // each upgrade costs 75% of the tower's base cost
@@ -56,7 +56,7 @@
   // count: how many one send buys. income: gold per tick added for the sender.
   // bounty: gold for the defender per kill. leak: lives lost if it reaches the end.
   const MONSTERS = {
-    neutral:  { name: 'Raider',        hp: 60,   speed: 50, armor: 0, bounty: 2,  leak: 1, size: 7,  color: '#bdbdbd' },
+    neutral:  { name: 'Raider',        hp: 40,   speed: 50, armor: 0, bounty: 2,  leak: 1, size: 7,  color: '#bdbdbd' },
     // Humans
     footmen:  { name: 'Footmen',       cost: 40,  count: 5, income: 1, hp: 70,   speed: 45, armor: 0, bounty: 2,  leak: 1, size: 7,  color: '#64b5f6' },
     knight:   { name: 'Knight',        cost: 90,  count: 1, income: 3, hp: 450,  speed: 32, armor: 4, bounty: 6,  leak: 2, size: 10, color: '#1e88e5' },

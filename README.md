@@ -4,8 +4,22 @@ A 1v1 fantasy tower defense. Each player defends two paths, earns gold, and
 spends it on towers, or on monsters sent down the other player's paths. Sending
 monsters raises your income. The first player to lose all 20 lives loses.
 
-This is the first prototype: plain shapes, and a computer opponent. Online play
-with a friend comes next.
+This is a prototype drawn with plain shapes. You can play the computer, or a
+friend online.
+
+## Play online with a friend
+
+1. Both open the game link: https://mbpeters13.github.io/Old-Fashioned-TD/
+2. Each of you picks a faction.
+3. One of you clicks **Host a game for a friend** and gets a five-letter room code.
+4. Send that code to your friend (text, Discord, anything). They type it in and click **Join**.
+
+The game starts as soon as your friend joins. The host's browser runs the game,
+so the host should keep the game tab in front. Pause is not available online.
+
+Connections go straight between your browsers. The free PeerJS server
+(0.peerjs.com) only introduces them. Some strict work or school networks block
+direct connections; home internet normally works.
 
 ## Play
 
@@ -33,5 +47,8 @@ Test options in the address bar: `?faction=orcs` skips the start screen,
 | `src/sim.js` | The game simulation. No drawing, so it can run on the host for online play. |
 | `src/ai.js` | The computer opponent. |
 | `src/render.js` | Draws the board with simple shapes. |
+| `src/net.js` | Online play: room codes, orders from the friend, snapshots from the host. |
 | `src/main.js` | Screens, buttons, mouse and keyboard. |
+| `lib/peerjs.min.js` | PeerJS 1.5.5 (MIT license), for browser-to-browser connections. |
 | `tools/simulate.js` | Runs computer-vs-computer matches in Node: `node tools/simulate.js` |
+| `tools/test-online.js` | Tests the online messages without a network: `node tools/test-online.js` |

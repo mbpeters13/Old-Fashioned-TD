@@ -7,39 +7,112 @@
 
   const canvas = $('board');
   const ctx = canvas.getContext('2d');
-  const ui = { me: 0, placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false };
+  const ui = { me: 0, mode: 'solo', placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false, ended: false };
   let game = null, ai = null, demoAi = null, last = 0, acc = 0;
+  let chosenFaction = 'humans', room = null, session = null;
   const params = new URLSearchParams(location.search);
 
   // ---- start screen ----
   function showStart() {
+    closeRoom();
+    game = null;
     $('start').classList.remove('hidden');
     $('end').classList.add('hidden');
+    lobby('');
     const box = $('factions');
     box.innerHTML = '';
     for (const [id, f] of Object.entries(FACTIONS)) {
       const b = document.createElement('button');
+      b.className = id === chosenFaction ? 'chosen' : '';
       b.innerHTML = `<span class="name" style="color:${f.color}">${f.name}</span><span class="meta">${f.towers.map((t) => TOWERS[t].name).join(', ')}</span>`;
-      b.onclick = () => startGame(id);
+      b.onclick = () => { chosenFaction = id; showStart(); };
       box.appendChild(b);
     }
   }
 
-  function startGame(faction) {
+  function lobby(html, isError) {
+    $('lobby').innerHTML = html;
+    $('lobby').classList.toggle('error', !!isError);
+  }
+
+  function closeRoom() {
+    if (room) room.close();
+    room = null;
+    session = null;
+  }
+
+  $('btn-solo').onclick = () => {
+    closeRoom();
     const names = Object.keys(FACTIONS);
-    const theirs = names[Math.floor(Math.random() * names.length)];
-    game = new TD.Game([faction, theirs], Math.floor(Math.random() * 1e9));
-    ai = new TD.AI(game, 1, 0.5);
+    beginMatch('solo', 0, [chosenFaction, names[Math.floor(Math.random() * names.length)]], Math.floor(Math.random() * 1e9));
+  };
+
+  $('btn-host').onclick = () => {
+    if (typeof Peer === 'undefined') return lobby('Online play could not load. Check your internet connection.', true);
+    closeRoom();
+    lobby('Creating a room…');
+    room = TD.Net.hostRoom({
+      onCode: (code) => lobby(`Send this room code to your friend:<b class="code">${code}</b>Waiting for them to join…`),
+      onGuest: (conn) => {
+        if (session) { conn.close(); return; } // one friend per room
+        lobby('Your friend joined. Starting…');
+        session = TD.Net.serveFriend(conn, {
+          hostFaction: chosenFaction,
+          onStart: (factions, seed) => beginMatch('host', 0, factions, seed),
+          onClose: friendLeft,
+        });
+      },
+      onError: (text) => lobby(text, true),
+    });
+  };
+
+  function join() {
+    const code = TD.Net.cleanCode($('join-code').value);
+    if (code.length < 4) return lobby('Type the room code your friend sent you.', true);
+    if (typeof Peer === 'undefined') return lobby('Online play could not load. Check your internet connection.', true);
+    closeRoom();
+    lobby('Joining room ' + code + '…');
+    room = TD.Net.joinRoom(code, {
+      onOpen: (conn) => {
+        lobby('Connected. Starting…');
+        session = TD.Net.followHost(conn, {
+          faction: chosenFaction,
+          onStart: (factions, seed) => beginMatch('guest', 1, factions, seed),
+          onSnap: (snap) => { if (game) game.loadSnapshot(snap); },
+          onError: toast,
+          onClose: friendLeft,
+        });
+      },
+      onError: (text) => { if (!game) lobby(text, true); },
+    });
+  }
+  $('btn-join').onclick = join;
+  $('join-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') join(); });
+
+  function friendLeft() {
+    if (!game || ui.ended) return;
+    ui.ended = true;
+    $('end-title').textContent = 'Disconnected';
+    $('end-text').textContent = 'The connection to your friend was lost.';
+    $('end').classList.remove('hidden');
+  }
+
+  function beginMatch(mode, me, factions, seed) {
+    game = new TD.Game(factions, seed);
+    ai = mode === 'solo' ? new TD.AI(game, 1, 0.5) : null;
     // ?demo=1 lets the computer play your side too, to watch a match.
-    demoAi = params.get('demo') ? new TD.AI(game, 0, 0.5) : null;
-    Object.assign(ui, { placing: null, hover: null, selected: null, paused: false });
+    demoAi = mode !== 'guest' && params.get('demo') ? new TD.AI(game, me, 0.5) : null;
+    Object.assign(ui, { me, mode, placing: null, hover: null, selected: null, paused: false, ended: false,
+      opponentName: mode === 'solo' ? 'Computer' : 'Friend' });
     $('start').classList.add('hidden');
+    $('end').classList.add('hidden');
     buildButtons();
     // ?skip=120 fast-forwards the match, for testing.
-    const skip = Number(params.get('skip') || 0);
+    const skip = mode === 'solo' ? Number(params.get('skip') || 0) : 0;
     for (let t = 0; t < skip; t += STEP) { ai.update(); if (demoAi) demoAi.update(); game.step(STEP); }
     last = performance.now();
     acc = 0;
+    return game;
   }
 
   // ---- buttons ----
@@ -102,7 +175,13 @@
   function doSend(m) { act({ type: 'send', monster: m }); }
 
   function act(cmd) {
-    if (!game || game.winner !== null) return;
+    if (!game || game.winner !== null || ui.ended) return;
+    if (ui.mode === 'guest') {
+      // The host decides; it replies only if the order fails.
+      if (cmd.type === 'build' && !game.canBuildAt(ui.me, cmd.col, cmd.row)) { toast('Can\'t build there'); return { ok: false }; }
+      session.send(cmd);
+      return { ok: true };
+    }
     const r = game.apply(ui.me, cmd);
     if (!r.ok) toast(r.reason);
     return r;
@@ -154,7 +233,7 @@
     else if (k === 'escape') { ui.placing = null; ui.selected = null; }
     else if (k === 'u' && ui.selected) act({ type: 'upgrade', id: ui.selected });
     else if (k === 's' && ui.selected) { act({ type: 'sell', id: ui.selected }); ui.selected = null; }
-    else if (k === 'p') ui.paused = !ui.paused;
+    else if (k === 'p' && ui.mode === 'solo') ui.paused = !ui.paused;
   });
 
   // ---- HUD ----
@@ -189,28 +268,33 @@
   }
 
   function showEnd() {
+    ui.ended = true;
     const w = game.winner;
     $('end-title').textContent = w === 'draw' ? 'Draw!' : w === ui.me ? 'Victory!' : 'Defeat';
     const mins = Math.floor(game.t / 60), secs = Math.floor(game.t % 60);
-    $('end-text').textContent = `The match lasted ${mins}m ${secs}s and reached wave ${game.wave}. You sent ${game.players[ui.me].sent} times.`;
+    $('end-text').textContent = `The match lasted ${mins}m ${secs}s and reached wave ${game.wave}. You sent monsters ${game.players[ui.me].sent} times.`;
     $('end').classList.remove('hidden');
   }
-  $('again').onclick = () => { game = null; showStart(); };
+  $('again').onclick = showStart;
 
   // ---- main loop ----
   function frame(now) {
     if (game) {
-      if (!ui.paused && game.winner === null) {
-        acc += Math.min(0.25, (now - last) / 1000);
+      const dt = Math.min(0.25, (now - last) / 1000);
+      last = now;
+      if (ui.mode === 'guest') {
+        game.smooth(dt);
+      } else if (!ui.paused && game.winner === null && !ui.ended) {
+        acc += dt;
         while (acc >= STEP) {
-          ai.update();
+          if (ai) ai.update();
           if (demoAi) demoAi.update();
           game.step(STEP);
           acc -= STEP;
         }
-        if (game.winner !== null) showEnd();
+        if (session) { if (game.winner !== null) session.flush(); else session.pump(now); }
       }
-      last = now;
+      if (game.winner !== null && !ui.ended) showEnd();
       TD.draw(ctx, game, ui);
       updateHud();
     }
@@ -218,6 +302,6 @@
   }
 
   showStart();
-  if (FACTIONS[params.get('faction')]) startGame(params.get('faction'));
+  if (FACTIONS[params.get('faction')]) { chosenFaction = params.get('faction'); $('btn-solo').onclick(); }
   requestAnimationFrame(frame);
 })(globalThis.TD = globalThis.TD || {});

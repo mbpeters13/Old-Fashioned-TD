@@ -342,6 +342,52 @@
 
     range(t) { return TOWERS[t.type].range * Math.pow(RULES.upgradeRange, t.level - 1); }
 
+    // ---- online play: the host sends snapshots, the friend draws them ----
+    snapshot() {
+      const r = (v) => Math.round(v);
+      return {
+        t: Math.round(this.t * 100) / 100, wave: this.wave, nextWaveAt: this.nextWaveAt, nextIncomeAt: this.nextIncomeAt, winner: this.winner,
+        players: this.players.map((p) => [p.faction, r(p.gold), p.income, p.lives, p.sent]),
+        towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent]),
+        monsters: this.monsters.map((m) => [m.id, m.type, m.side, r(m.x), r(m.y), r(m.hp), m.maxHp,
+          (m.slowUntil > this.t ? 1 : 0) | (m.stunUntil > this.t ? 2 : 0) | (m.invisible ? 4 : 0)]),
+        effects: this.effects.map((e) => {
+          const o = Object.assign({}, e);
+          for (const k of ['x', 'y', 'x1', 'y1', 'x2', 'y2']) if (k in o) o[k] = r(o[k]);
+          return o;
+        }),
+      };
+    }
+
+    loadSnapshot(s) {
+      this.t = s.t; this.wave = s.wave; this.nextWaveAt = s.nextWaveAt; this.nextIncomeAt = s.nextIncomeAt; this.winner = s.winner;
+      s.players.forEach(([faction, gold, income, lives, sent], i) => Object.assign(this.players[i], { faction, gold, income, lives, sent }));
+      this.towers = s.towers.map(([id, side, type, col, row, level, spent]) => ({
+        id, side, type, col, row, level, spent, cooldown: 0, buff: 1,
+        x: side * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
+      }));
+      // Keep existing monsters so they can glide smoothly between snapshots.
+      const old = new Map(this.monsters.map((m) => [m.id, m]));
+      this.monsters = s.monsters.map(([id, type, side, x, y, hp, maxHp, f]) => {
+        const m = old.get(id) || { id, type, side, x, y };
+        Object.assign(m, { hp, maxHp, tx: x, ty: y, invisible: !!(f & 4),
+          slowUntil: f & 1 ? s.t + 1 : 0, stunUntil: f & 2 ? s.t + 1 : 0 });
+        return m;
+      });
+      this.effects = s.effects;
+    }
+
+    // Move monsters toward their latest reported position (friend's side only).
+    smooth(dt) {
+      const k = Math.min(1, dt * 15);
+      for (const m of this.monsters) {
+        if (m.tx === undefined) continue;
+        if (Math.hypot(m.tx - m.x, m.ty - m.y) > 60) { m.x = m.tx; m.y = m.ty; continue; }
+        m.x += (m.tx - m.x) * k;
+        m.y += (m.ty - m.y) * k;
+      }
+    }
+
     damage(m, amount, ignoreArmor = false) {
       if (m.hp <= 0) return;
       const armor = ignoreArmor ? 0 : MONSTERS[m.type].armor;
