@@ -55,6 +55,13 @@
       const wantTowers = Math.min(16, 2 + threat / 3);
       const needDefense = mine.length < wantTowers || incoming > mine.length * 2 || me.lives < 8;
 
+      // With no starting income, the computer must send to earn anything.
+      // Keep a small income going first, unless monsters are piling up.
+      if (me.income < 6 && incoming <= mine.length * 3 && me.lives >= 8) {
+        const cheap = SEND_LIST.filter((s) => MONSTERS[s].cost <= me.gold).slice(0, 2);
+        if (cheap.length) { g.apply(this.p, { type: 'send', monster: cheap[cheap.length - 1] }); return; }
+      }
+
       if (!needDefense && g.rng() < this.aggression) {
         // Send the priciest monster we can afford, sometimes a cheaper one.
         const options = SEND_LIST.filter((s) => MONSTERS[s].cost <= me.gold);

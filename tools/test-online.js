@@ -39,6 +39,7 @@ assert(hostGame && friendGame, 'both sides started');
 
 // The friend builds a tower and sends monsters through the host.
 const spot = (() => { for (let r = 0; r < TD.ROWS; r++) for (let c = 0; c < TD.COLS; c++) if (hostGame.canBuildAt(1, c, r)) return { c, r }; })();
+hostGame.players[1].gold += 200; // start gold is small
 follow.send({ type: 'build', tower: 'mage', col: spot.c, row: spot.r });
 follow.send({ type: 'send', monster: 'peasant' });
 follow.send({ type: 'build', tower: 'cannon', col: spot.c, row: spot.r }); // same spot: host should refuse

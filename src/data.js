@@ -9,8 +9,8 @@
 
   const RULES = {
     lives: 20,
-    startGold: 200,
-    baseIncome: 10,
+    startGold: 50,
+    baseIncome: 0,
     incomeEvery: 10,     // seconds between income payments
     sellRefund: 0.7,
     maxLevel: 3,
