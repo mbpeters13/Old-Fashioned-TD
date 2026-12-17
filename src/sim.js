@@ -136,7 +136,7 @@
       if (picking && !MAGE_PATHS[school]) return { ok: false, reason: 'Pick Frost, Fire or Arcane' };
       // The Slayer Tower's first upgrade picks the armor class it hunts.
       const hunting = t.type === 'slayer' && !t.prey;
-      if (hunting && !(prey in DAMAGE_TABLE.pure)) return { ok: false, reason: 'Pick Cloth, Leather, Plate or Beast' };
+      if (hunting && !(prey in DAMAGE_TABLE.pure)) return { ok: false, reason: 'Pick an armor class to hunt' };
       const cost = this.upgradeCost(t);
       if (player.gold < cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= cost;

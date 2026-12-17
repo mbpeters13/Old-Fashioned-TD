@@ -54,14 +54,14 @@
 
   // The Slayer Tower's prey: extra damage against one armor class, by tower level (1, 2, 3).
   const PREY_BONUS = [0, 0.05, 0.10];
-  const PREY_COLORS = { cloth: '#ce93d8', leather: '#bcaaa4', plate: '#b0bec5', beast: '#a5d6a7' };
+  const PREY_COLORS = { cloth: '#ce93d8', leather: '#bcaaa4', plate: '#b0bec5', beast: '#a5d6a7', magic: '#90caf9' };
 
   // Monsters you send. One send = one monster, on alternating paths.
   // income: added to the sender's income for the rest of the match.
   // armor: armor class (see DAMAGE_TABLE). bounty: gold for the defender per kill. leak: lives lost if it gets through.
   const MONSTERS = {
     peasant: { name: 'Peasant', cost: 5,  income: 1, hp: 30,  speed: 48, armor: 'cloth', bounty: 1, leak: 1, size: 6,  color: '#d7ccc8' },
-    footman: { name: 'Footman', cost: 10, income: 2, hp: 65,  speed: 45, armor: 'plate', bounty: 2, leak: 1, size: 7,  color: '#64b5f6' },
+    footman: { name: 'Footman', cost: 10, income: 2, hp: 65,  speed: 45, armor: 'magic', bounty: 2, leak: 1, size: 7,  color: '#64b5f6' },
     grunt:   { name: 'Grunt',   cost: 20, income: 3, hp: 135, speed: 45, armor: 'leather', bounty: 3, leak: 1, size: 9,  color: '#66bb6a' },
     archer:  { name: 'Archer',  cost: 40, income: 4, hp: 220, speed: 55, armor: 'leather', bounty: 5, leak: 1, size: 8,  color: '#ffb74d' },
     bat:     { name: 'Bat',     cost: 75, income: 5, hp: 270, speed: 70, armor: 'beast', bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
@@ -74,13 +74,13 @@
 
   // Attack types against armor classes: the damage multiplier.
   const DAMAGE_TABLE = {
-    pierce: { cloth: 1.5,  leather: 1.0,  plate: 0.75, beast: 1.25 },
-    siege:  { cloth: 0.75, leather: 1.0,  plate: 1.5,  beast: 1.0 },
-    magic:  { cloth: 1.0,  leather: 0.75, plate: 1.0, beast: 1.5 },
-    pure:   { cloth: 1.0,  leather: 1.0,  plate: 1.0, beast: 1.0 },
+    pierce: { cloth: 1.5,  leather: 1.0,  plate: 0.75, beast: 1.25, magic: 1.0 },
+    siege:  { cloth: 0.75, leather: 1.0,  plate: 1.5,  beast: 1.0,  magic: 1.0 },
+    magic:  { cloth: 1.0,  leather: 0.75, plate: 1.0, beast: 1.5,  magic: 1.5 },
+    pure:   { cloth: 1.0,  leather: 1.0,  plate: 1.0, beast: 1.0,  magic: 1.0 },
   };
   const ATTACK_NAMES = { pierce: 'Pierce', siege: 'Siege', magic: 'Magic', pure: 'Pure' };
-  const ARMOR_NAMES = { cloth: 'Cloth', leather: 'Leather', plate: 'Plate', beast: 'Beast' };
+  const ARMOR_NAMES = { cloth: 'Cloth', leather: 'Leather', plate: 'Plate', beast: 'Beast', magic: 'Magic' };
 
   const TOWER_LIST = Object.keys(TOWERS);
   const SEND_LIST = Object.keys(MONSTERS);
