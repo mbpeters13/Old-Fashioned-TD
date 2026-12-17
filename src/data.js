@@ -67,9 +67,9 @@
     bat:     { name: 'Bat',     cost: 75, income: 5, hp: 270, speed: 70, armor: 'beast', bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
     ogre:    { name: 'Ogre',        cost: 120,  income: 6,  hp: 550,  speed: 35,  armor: 'plate', bounty: 12,  leak: 2, size: 12, color: '#8d6e63' },
     wolf:    { name: 'Wolf Rider',  cost: 240,  income: 7,  hp: 770,  speed: 100, armor: 'leather', bounty: 20,  leak: 2, size: 10, color: '#a1887f' },
-    gryphon: { name: 'Gryphon',     cost: 480,  income: 8,  hp: 3825, speed: 55,  armor: 'beast', bounty: 35,  leak: 3, size: 12, color: '#ffca28', flying: true },
-    necro:   { name: 'Necromancer', cost: 960,  income: 9,  hp: 5100, speed: 35,  armor: 'cloth', bounty: 60,  leak: 3, size: 12, color: '#7e57c2', healAura: 60 },
-    dragon:  { name: 'Dragon',      cost: 1920, income: 10, hp: 18000, speed: 40,  armor: 'beast', bounty: 120, leak: 5, size: 16, color: '#e53935', flying: true },
+    gryphon: { name: 'Gryphon',     cost: 480,  income: 8,  hp: 7650, speed: 55,  armor: 'beast', bounty: 35,  leak: 3, size: 12, color: '#ffca28', flying: true },
+    necro:   { name: 'Necromancer', cost: 960,  income: 9,  hp: 10200, speed: 35,  armor: 'cloth', bounty: 60,  leak: 3, size: 12, color: '#7e57c2', healAura: 60 },
+    dragon:  { name: 'Dragon',      cost: 1920, income: 10, hp: 36000, speed: 40,  armor: 'beast', bounty: 120, leak: 5, size: 16, color: '#e53935', flying: true },
   };
 
   // Attack types against armor classes: the damage multiplier.
