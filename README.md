@@ -27,9 +27,9 @@ once it is set up.
 
 | Key | Action |
 | --- | --- |
-| Q W E R T Y | Pick a tower, then click your side to build (hold Shift to build several) |
+| Q W E R T Y U | Pick a tower, then click your side to build (hold Shift to build several) |
 | 1 to 0 | Send a monster to your opponent |
-| Click a tower | Select it, then U to upgrade or S to sell |
+| Click a tower | Select it, then A to upgrade or S to sell |
 | Right-click or Esc | Cancel |
 | P | Pause |
 

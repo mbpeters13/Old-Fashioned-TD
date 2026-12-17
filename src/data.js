@@ -35,6 +35,8 @@
     mage:   { name: 'Mage Tower',   cost: 120, attack: 'magic', range: 120, damage: 20, rate: 1.0, air: true,  color: '#b58cff', letter: 'M' },
     sky:    { name: 'Sky Ballista', cost: 90, attack: 'pierce',  range: 220, damage: 60, rate: 1.5, air: true,  color: '#4dd0e1', letter: 'SB', airOnly: true },
     lightning: { name: 'Lightning Tower', cost: 150, attack: 'magic', range: 130, damage: 24, rate: 1.3, air: true, color: '#fff176', letter: 'L', chain: 3 },
+    // Support tower: towers inside its range attack faster, and their hits strip flat armor.
+    banner: { name: 'War Banner',   cost: 125, range: 70,  damage: 0,  rate: 0,   air: false, color: '#ef5350', letter: 'WB', haste: 0.25, shred: 2, rangePerLevel: 30 },
     mine:   { name: 'Gold Mine',    cost: 75,  range: 0,   damage: 0,  rate: 0,   air: false, color: '#ffd54f', letter: 'G', income: 2 },
   };
 

@@ -231,6 +231,16 @@
         ctx.beginPath(); ctx.moveTo(x, y - 31); ctx.lineTo(x + j(1), y - 36); ctx.lineTo(x - j(2), y - 40); ctx.stroke();
       }
     },
+    banner(ctx, x, y, t, game) {
+      rect(ctx, x - 9, y + 2, 18, 7, '#6d4c41', '#3e2723');
+      ctx.strokeStyle = '#4e342e'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x - 4, y + 4); ctx.lineTo(x - 4, y - 34); ctx.stroke();
+      circle(ctx, x - 4, y - 35, 2, '#ffd54f');
+      // The flag ripples in the wind.
+      const w = (k) => Math.sin(game.t * 5 + t.id + k) * 2;
+      poly(ctx, [[x - 3, y - 32], [x + 8, y - 31 + w(0)], [x + 16, y - 30 + w(1)], [x + 14, y - 22 + w(2)], [x + 16, y - 14 + w(3)], [x + 7, y - 15 + w(1)], [x - 3, y - 16]], '#c62828', '#7f0000');
+      poly(ctx, [[x + 2, y - 28 + w(0) * 0.5], [x + 7, y - 24 + w(1) * 0.5], [x + 2, y - 20 + w(0) * 0.5]], '#ffd54f');
+    },
     mine(ctx, x, y) {
       poly(ctx, [[x - 15, y + 9], [x - 9, y - 10], [x + 9, y - 10], [x + 15, y + 9]], '#7d6e5a', '#3e3528');
       ctx.fillStyle = '#1b1510';

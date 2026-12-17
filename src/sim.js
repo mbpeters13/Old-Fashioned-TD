@@ -249,8 +249,19 @@
     }
 
     updateTowers(dt) {
-      // War Drum buffs.
-      for (const t of this.towers) t.buff = 1;
+      // War Drum and War Banner buffs.
+      for (const t of this.towers) { t.buff = 1; t.haste = 1; t.shred = 0; }
+      for (const b of this.towers) {
+        const bd = towerDef(b);
+        if (!bd.haste) continue;
+        const r = this.range(b);
+        // Banners don't stack: a tower near two banners gets the bonus once.
+        for (const t of this.towers) {
+          if (t === b || t.side !== b.side || Math.hypot(t.x - b.x, t.y - b.y) > r) continue;
+          t.haste = Math.max(t.haste, 1 + bd.haste);
+          t.shred = Math.max(t.shred, bd.shred);
+        }
+      }
       for (const d of this.towers) {
         const dd = towerDef(d);
         if (!dd.buffAura) continue;
@@ -281,9 +292,9 @@
         if (def.stun) {
           const hit = this.monsters.filter((m) => m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - t.x, m.y - t.y) <= r);
           if (!hit.length) continue;
-          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack); }
+          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack, t.shred); }
           this.effects.push({ kind: 'ring', x: t.x, y: t.y, r, color: def.color, until: this.t + 0.4 });
-          t.cooldown = def.rate;
+          t.cooldown = def.rate / (t.haste || 1);
           continue;
         }
 
@@ -295,7 +306,7 @@
           if (!target || m.d / PATH_INFO[m.path].length > target.d / PATH_INFO[target.path].length) target = m;
         }
         if (!target) continue;
-        t.cooldown = def.rate;
+        t.cooldown = def.rate / (t.haste || 1);
         const dmg = def.damage * lvl * t.buff;
         this.effects.push({ kind: 'shot', x1: t.x, y1: t.y, x2: target.x, y2: target.y, color: def.color, until: this.t + 0.1 });
 
@@ -303,12 +314,12 @@
           this.effects.push({ kind: 'ring', x: target.x, y: target.y, r: def.splash, color: def.color, until: this.t + 0.25 });
           const tx = target.x, ty = target.y;
           for (const m of this.monsters.slice()) {
-            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack);
+            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.shred);
           }
         } else if (def.chain) {
           const hitSet = new Set([target]);
           let cur = target;
-          this.damage(cur, dmg, def.attack);
+          this.damage(cur, dmg, def.attack, t.shred);
           for (let j = 0; j < def.chain; j++) {
             let next = null, best = 80;
             for (const m of this.monsters) {
@@ -319,17 +330,21 @@
             if (!next) break;
             this.effects.push({ kind: 'shot', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, until: this.t + 0.12 });
             hitSet.add(next);
-            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack);
+            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.shred);
             cur = next;
           }
         } else {
           if (def.slowOnHit) { target.slow = Math.min(target.slow, def.slowOnHit); target.slowUntil = this.t + 1.5; }
-          this.damage(target, dmg, def.attack);
+          this.damage(target, dmg, def.attack, t.shred);
         }
       }
     }
 
-    range(t) { return towerDef(t).range * Math.pow(RULES.upgradeRange, t.level - 1); }
+    range(t) {
+      const d = towerDef(t);
+      if (d.rangePerLevel) return d.range + d.rangePerLevel * (t.level - 1);
+      return d.range * Math.pow(RULES.upgradeRange, t.level - 1);
+    }
 
     // ---- online play: the host sends snapshots, the friend draws them ----
     snapshot() {
@@ -378,14 +393,17 @@
     }
 
     // attack: the tower's attack type; the monster's armor class sets the multiplier.
-    damage(m, amount, attack) {
+    // shred: flat armor stripped for 3 seconds (from towers near a War Banner).
+    damage(m, amount, attack, shred) {
       if (m.hp <= 0) return;
       const def = MONSTERS[m.type];
+      if (shred) { m.shred = m.shredUntil > this.t ? Math.max(m.shred, shred) : shred; m.shredUntil = this.t + 3; }
+      const stripped = m.shredUntil > this.t ? m.shred : 0;
       const row = TD.DAMAGE_TABLE[attack];
       if (!row) { m.hp -= amount; } else {
         // Armor class multiplies the hit, then flat armor takes points off it.
         const hit = amount * row[def.armor];
-        m.hp -= Math.max(hit * 0.25, hit - (def.flat || 0));
+        m.hp -= Math.max(hit * 0.25, hit - Math.max(0, (def.flat || 0) - stripped));
       }
       if (m.hp <= 0) this.kill(m);
     }

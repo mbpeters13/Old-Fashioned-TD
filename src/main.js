@@ -2,7 +2,7 @@
 (function (TD) {
   'use strict';
   const { SIDE_W, H, CELL, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, RULES, towerDef } = TD;
-  const BUILD_KEYS = ['q', 'w', 'e', 'r', 't', 'y'];
+  const BUILD_KEYS = ['q', 'w', 'e', 'r', 't', 'y', 'u'];
   const SEND_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
   const STEP = 1 / 30;
   const $ = (id) => document.getElementById(id);
@@ -137,6 +137,7 @@
 
   function describeTower(d) {
     if (d.income) return `Adds +${d.income} income, and +${d.income} more with each upgrade. Does not attack`;
+    if (d.haste) return `Towers in range attack ${d.haste * 100}% faster, and their hits strip ${d.shred} flat armor for 3s. Range ${d.range}, +${d.rangePerLevel} per upgrade. Does not attack`;
     const bits = [`${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
     if (d.rate) bits.push(`every ${d.rate}s`);
@@ -228,7 +229,7 @@
     if (bi >= 0 && TOWER_LIST[bi]) startPlacing(TOWER_LIST[bi]);
     else if (si >= 0 && SEND_LIST[si]) doSend(SEND_LIST[si]);
     else if (k === 'escape') { ui.placing = null; ui.selected = null; }
-    else if (k === 'u' && ui.selected) {
+    else if (k === 'a' && ui.selected) {
       const t = game.towers.find((x) => x.id === ui.selected);
       if (t && t.type === 'mage' && !t.school) toast('Pick Frost, Fire or Arcane below');
       else act({ type: 'upgrade', id: ui.selected });
@@ -268,7 +269,7 @@
     if (picking) {
       up = Object.entries(MAGE_PATHS).map(([id, m]) => `<button data-school="${id}" title="${m.blurb}" ${poor}><span class="name" style="color:${m.color}">${m.name.replace(' Tower', '')}</span><span class="meta">${cost}g · ${m.blurb}</span></button>`).join('');
     } else if (canUp) {
-      up = `<button id="btn-up" ${poor}>Upgrade (U) · ${cost}g</button>`;
+      up = `<button id="btn-up" ${poor}>Upgrade (A) · ${cost}g</button>`;
     }
     body.innerHTML = `<div><b style="color:${d.color}">${d.name}</b> · level ${t.level}</div><div class="hint">${describeTower(d)}</div>
       <div class="row">${up}<button id="btn-sell">Sell (S) · ${Math.floor(t.spent * RULES.sellRefund)}g</button></div>`;

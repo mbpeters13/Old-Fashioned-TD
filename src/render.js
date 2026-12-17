@@ -42,7 +42,7 @@
   function drawTower(ctx, game, t, ui) {
     const def = towerDef(t);
     const s = 30;
-    if (def.buffAura || def.slowAura || def.poisonAura) {
+    if (def.buffAura || def.slowAura || def.poisonAura || def.haste) {
       ctx.beginPath();
       ctx.arc(t.x, t.y, game.range(t), 0, Math.PI * 2);
       ctx.fillStyle = def.color + '14';
