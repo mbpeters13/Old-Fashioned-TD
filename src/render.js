@@ -1,4 +1,4 @@
-// Draws the game on a canvas using simple shapes. Real art comes later.
+// Draws the game: board, towers, monsters and effects. The artwork itself is in art.js.
 (function (TD) {
   'use strict';
   const { SIDE_W, H, CELL, PATHS, TOWERS, MONSTERS, BUILDABLE, COLS, ROWS, towerDef } = TD;
@@ -16,38 +16,15 @@
   function drawBoard(ctx, game, ui) {
     for (let side = 0; side < 2; side++) {
       const ox = side * SIDE_W;
-      ctx.fillStyle = side === ui.me ? '#2f3d26' : '#2c3324';
-      ctx.fillRect(ox, 0, SIDE_W, H);
+      ctx.drawImage(TD.Art.board(side === ui.me), ox, 0);
 
       // Placement grid on your own side.
       if (side === ui.me && ui.placing) {
         for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
           if (!game.canBuildAt(side, c, r)) continue;
-          ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
           ctx.strokeRect(ox + c * CELL + 0.5, r * CELL + 0.5, CELL - 1, CELL - 1);
         }
-      }
-
-      for (const pts of PATHS) {
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'butt';
-        ctx.beginPath();
-        pts.forEach(([x, y], i) => (i ? ctx.lineTo(ox + x, y) : ctx.moveTo(ox + x, y)));
-        ctx.strokeStyle = '#5c4a33';
-        ctx.lineWidth = TD.RULES.pathWidth;
-        ctx.stroke();
-        ctx.strokeStyle = '#7a6446';
-        ctx.lineWidth = TD.RULES.pathWidth - 12;
-        ctx.stroke();
-      }
-
-      // Gate at the bottom of each path: where leaks cost lives.
-      for (const pts of PATHS) {
-        const [x] = pts[pts.length - 1];
-        ctx.fillStyle = '#6b6b6b';
-        ctx.fillRect(ox + x - 30, H - 16, 60, 16);
-        ctx.fillStyle = '#3a3a3a';
-        ctx.fillRect(ox + x - 12, H - 16, 24, 16);
       }
 
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -71,20 +48,7 @@
       ctx.fillStyle = def.color + '14';
       ctx.fill();
     }
-    ctx.fillStyle = '#1d1d1d';
-    roundRect(ctx, t.x - s / 2, t.y - s / 2, s, s, 6);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = def.color;
-    ctx.stroke();
-    ctx.fillStyle = def.color;
-    ctx.font = def.letter.length > 1 ? 'bold 12px system-ui, sans-serif' : 'bold 15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(def.letter, t.x, t.y + 4);
-    for (let i = 0; i < t.level; i++) {
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillRect(t.x - 10 + i * 8, t.y + s / 2 - 6, 5, 3);
-    }
+    TD.Art.tower(ctx, game, t, def);
     if (ui.selected === t.id) {
       ctx.beginPath();
       ctx.arc(t.x, t.y, game.range(t), 0, Math.PI * 2);
@@ -94,30 +58,11 @@
     }
   }
 
-  function drawMonster(ctx, m, t) {
+  function drawMonster(ctx, game, m) {
+    const t = game.t;
     const def = MONSTERS[m.type];
     ctx.globalAlpha = m.invisible ? 0.25 : 1;
-    if (def.flying) {
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y + 10, def.size, def.size / 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = def.color;
-      ctx.beginPath();
-      ctx.moveTo(m.x, m.y + def.size);
-      ctx.lineTo(m.x - def.size, m.y - def.size * 0.7);
-      ctx.lineTo(m.x + def.size, m.y - def.size * 0.7);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.fillStyle = def.color;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, def.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
+    TD.Art.monster(ctx, game, m, def);
     if (m.slowUntil > t) {
       ctx.strokeStyle = '#80deea';
       ctx.lineWidth = 2;
@@ -134,9 +79,9 @@
     if (m.hp < m.maxHp) {
       const w = Math.max(16, def.size * 2.4);
       ctx.fillStyle = '#000';
-      ctx.fillRect(m.x - w / 2, m.y - def.size - 7, w, 4);
+      ctx.fillRect(m.x - w / 2, m.y - def.size - 12, w, 4);
       ctx.fillStyle = m.hp / m.maxHp > 0.5 ? '#66bb6a' : m.hp / m.maxHp > 0.25 ? '#ffca28' : '#ef5350';
-      ctx.fillRect(m.x - w / 2, m.y - def.size - 7, w * Math.max(0, m.hp / m.maxHp), 4);
+      ctx.fillRect(m.x - w / 2, m.y - def.size - 12, w * Math.max(0, m.hp / m.maxHp), 4);
     }
     ctx.globalAlpha = 1;
   }
@@ -184,18 +129,17 @@
     ctx.strokeStyle = ok ? 'rgba(255,255,255,0.5)' : 'rgba(229,57,53,0.7)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.globalAlpha = 0.6;
-    ctx.fillStyle = ok ? def.color : '#e53935';
-    roundRect(ctx, x - 15, y - 15, 30, 30, 6);
-    ctx.fill();
+    ctx.globalAlpha = 0.65;
+    TD.Art.tower(ctx, game, { id: 0, side: ui.me, type: ui.placing, x, y, level: 1 }, def);
     ctx.globalAlpha = 1;
   }
 
   TD.draw = function (ctx, game, ui) {
     drawBoard(ctx, game, ui);
-    for (const t of game.towers) drawTower(ctx, game, t, ui);
-    for (const m of game.monsters) if (!MONSTERS[m.type].flying) drawMonster(ctx, m, game.t);
-    for (const m of game.monsters) if (MONSTERS[m.type].flying) drawMonster(ctx, m, game.t);
+    for (const t of game.towers.slice().sort((a, b) => a.y - b.y)) drawTower(ctx, game, t, ui);
+    const ground = game.monsters.filter((m) => !MONSTERS[m.type].flying).sort((a, b) => a.y - b.y);
+    for (const m of ground) drawMonster(ctx, game, m);
+    for (const m of game.monsters) if (MONSTERS[m.type].flying) drawMonster(ctx, game, m);
     drawEffects(ctx, game);
     drawPlacement(ctx, game, ui);
   };

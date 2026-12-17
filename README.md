@@ -4,7 +4,7 @@ A 1v1 fantasy tower defense. Each player defends two paths, earns gold, and
 spends it on towers, or on monsters sent down the other player's paths. Sending
 monsters raises your income. The first player to lose all 20 lives loses.
 
-This is a prototype drawn with plain shapes. You can play the computer, or a
+This is an early version with artwork drawn in code. You can play the computer, or a
 friend online.
 
 ## Play online with a friend
@@ -45,9 +45,11 @@ Test options in the address bar: `?play=1` skips the start screen,
 | `src/data.js` | Rules, map paths, towers, Mage upgrades and monsters. Tune numbers here. |
 | `src/sim.js` | The game simulation. No drawing, so it can run on the host for online play. |
 | `src/ai.js` | The computer opponent. |
-| `src/render.js` | Draws the board with simple shapes. |
+| `src/art.js` | All the artwork, drawn in code (no image files). |
+| `src/render.js` | Draws the board, towers, monsters and effects. |
 | `src/net.js` | Online play: room codes, orders from the friend, snapshots from the host. |
 | `src/main.js` | Screens, buttons, mouse and keyboard. |
 | `lib/peerjs.min.js` | PeerJS 1.5.5 (MIT license), for browser-to-browser connections. |
 | `tools/simulate.js` | Runs computer-vs-computer matches in Node: `node tools/simulate.js` |
+| `tools/gallery.html` | Shows every tower and monster at 3x size, for checking the art. |
 | `tools/test-online.js` | Tests the online messages without a network: `node tools/test-online.js` |
