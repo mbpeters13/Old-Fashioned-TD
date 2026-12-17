@@ -285,7 +285,7 @@
         this.effects.push({ kind: 'float', x: t.x, y: t.y - 18, text: '+' + amount, until: this.t + 0.8, born: this.t });
       }
       // War Drum and War Banner buffs.
-      for (const t of this.towers) { t.buff = 1; t.haste = 1; t.shred = 0; }
+      for (const t of this.towers) { t.buff = 1; t.haste = 1; t.expose = 0; }
       for (const b of this.towers) {
         const bd = towerDef(b);
         if (!bd.haste) continue;
@@ -294,7 +294,7 @@
         for (const t of this.towers) {
           if (t === b || t.side !== b.side || Math.hypot(t.x - b.x, t.y - b.y) > r) continue;
           t.haste = Math.max(t.haste, 1 + bd.haste);
-          t.shred = Math.max(t.shred, bd.shred);
+          t.expose = Math.max(t.expose, bd.expose);
         }
       }
       for (const d of this.towers) {
@@ -327,7 +327,7 @@
         if (def.stun) {
           const hit = this.monsters.filter((m) => m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - t.x, m.y - t.y) <= r);
           if (!hit.length) continue;
-          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack, t.shred); }
+          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack, t.expose); }
           this.effects.push({ kind: 'ring', x: t.x, y: t.y, r, color: def.color, until: this.t + 0.4 });
           t.cooldown = def.rate / (t.haste || 1);
           continue;
@@ -351,12 +351,12 @@
           this.effects.push({ kind: 'blast', x: target.x, y: target.y, r: def.splash, color: def.color, born: this.t + 0.3, until: this.t + 0.6 });
           const tx = target.x, ty = target.y;
           for (const m of this.monsters.slice()) {
-            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.shred);
+            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.expose);
           }
         } else if (def.chain) {
           const hitSet = new Set([target]);
           let cur = target;
-          this.damage(cur, dmg, def.attack, t.shred);
+          this.damage(cur, dmg, def.attack, t.expose);
           for (let j = 0; j < def.chain; j++) {
             let next = null, best = 80;
             for (const m of this.monsters) {
@@ -367,12 +367,12 @@
             if (!next) break;
             this.effects.push({ kind: 'shot', style: 'lightning', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, born: this.t, until: this.t + 0.12 });
             hitSet.add(next);
-            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.shred);
+            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.expose);
             cur = next;
           }
         } else {
           if (def.slowOnHit) { target.slow = Math.min(target.slow, def.slowOnHit); target.slowUntil = this.t + 1.5; }
-          this.damage(target, dmg, def.attack, t.shred);
+          this.damage(target, dmg, def.attack, t.expose);
         }
       }
     }
@@ -434,23 +434,15 @@
     }
 
     // attack: the tower's attack type; the monster's armor class sets the multiplier.
-    // shred: flat armor stripped for 3 seconds (from towers near a War Banner).
-    damage(m, amount, attack, shred) {
+    // expose: monsters hit by towers near a War Banner take extra damage for 3 seconds.
+    damage(m, amount, attack, expose) {
       if (m.hp <= 0) return;
       const def = MONSTERS[m.type];
-      if (shred) { m.shred = m.shredUntil > this.t ? Math.max(m.shred, shred) : shred; m.shredUntil = this.t + 3; }
-      const stripped = m.shredUntil > this.t ? m.shred : 0;
-      const flat = Math.max(0, (def.flat || 0) - stripped);
+      if (expose) { m.expose = m.exposeUntil > this.t ? Math.max(m.expose, expose) : expose; m.exposeUntil = this.t + 3; }
+      const extra = m.exposeUntil > this.t ? m.expose : 0;
+      // Armor class: 150% against its weakness, 75% when resisted, else 100%.
       const row = TD.DAMAGE_TABLE[attack];
-      if (!row) { m.hp -= amount; } else {
-        // Each point of flat armor gives a 0.5% chance to dodge the hit.
-        if (this.rng() < flat * RULES.missPerArmor) {
-          this.effects.push({ kind: 'float', x: m.x, y: m.y - 14, text: 'miss', color: '#e0e0e0', until: this.t + 0.6, born: this.t });
-          return;
-        }
-        // Armor class multiplies the hit, then armor points cut a percentage off it.
-        m.hp -= amount * row[def.armor] * (1 - TD.armorReduction(flat));
-      }
+      m.hp -= amount * (row ? row[def.armor] : 1) * (1 + extra);
       if (m.hp <= 0) this.kill(m);
     }
 
