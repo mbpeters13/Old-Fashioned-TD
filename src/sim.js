@@ -308,10 +308,12 @@
         if (!target) continue;
         t.cooldown = def.rate / (t.haste || 1);
         const dmg = def.damage * lvl * t.buff;
-        this.effects.push({ kind: 'shot', x1: t.x, y1: t.y, x2: target.x, y2: target.y, color: def.color, until: this.t + 0.1 });
+        const style = t.school || t.type;
+        const travel = style === 'cannon' ? 0.3 : style === 'lightning' ? 0.12 : 0.18;
+        this.effects.push({ kind: 'shot', style, x1: t.x, y1: t.y - 14, x2: target.x, y2: target.y, color: def.color, born: this.t, until: this.t + travel });
 
         if (def.splash) {
-          this.effects.push({ kind: 'ring', x: target.x, y: target.y, r: def.splash, color: def.color, until: this.t + 0.25 });
+          this.effects.push({ kind: 'blast', x: target.x, y: target.y, r: def.splash, color: def.color, born: this.t + 0.3, until: this.t + 0.6 });
           const tx = target.x, ty = target.y;
           for (const m of this.monsters.slice()) {
             if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.shred);
@@ -328,7 +330,7 @@
               if (dd < best) { best = dd; next = m; }
             }
             if (!next) break;
-            this.effects.push({ kind: 'shot', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, until: this.t + 0.12 });
+            this.effects.push({ kind: 'shot', style: 'lightning', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, born: this.t, until: this.t + 0.12 });
             hitSet.add(next);
             this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.shred);
             cur = next;
@@ -417,6 +419,7 @@
       defender.gold += def.bounty;
       defender.kills++;
       this.effects.push({ kind: 'float', x: m.x, y: m.y - 10, text: '+' + def.bounty, until: this.t + 0.8, born: this.t });
+      this.effects.push({ kind: 'poof', x: m.x, y: m.y, size: def.size, color: def.color, seed: m.id, born: this.t, until: this.t + 0.5 });
       for (const o of this.monsters) {
         const od = MONSTERS[o.type];
         if (od.corpseHeal && o.side === m.side && Math.hypot(o.x - m.x, o.y - m.y) < 80) o.hp = Math.min(o.maxHp, o.hp + od.corpseHeal);

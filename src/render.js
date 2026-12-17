@@ -89,12 +89,11 @@
   function drawEffects(ctx, game) {
     for (const e of game.effects) {
       if (e.kind === 'shot') {
-        ctx.strokeStyle = e.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(e.x1, e.y1);
-        ctx.lineTo(e.x2, e.y2);
-        ctx.stroke();
+        TD.Art.shot(ctx, e, game);
+      } else if (e.kind === 'poof') {
+        TD.Art.poof(ctx, e, game);
+      } else if (e.kind === 'blast') {
+        TD.Art.blast(ctx, e, game);
       } else if (e.kind === 'ring') {
         ctx.strokeStyle = e.color;
         ctx.lineWidth = 2;
