@@ -18,8 +18,6 @@
     upgradeDamage: 1.5,
     upgradeRange: 1.08,
     pathWidth: 40,
-    overtimeAt: 600,       // after 10 minutes, sent monsters get tougher...
-    overtimeGrowth: 1.15,  // ...by 15% more health for every minute past that
   };
 
   // Two fixed paths per side, in local coordinates (x from 0 to SIDE_W).

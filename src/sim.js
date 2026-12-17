@@ -153,15 +153,9 @@
       player.income += def.income;
       player.sent++;
       // One monster per send, alternating between the two paths.
-      this.enqueue(1 - player.index, player.nextPath, type, player.index, 0, this.overtimeScale());
+      this.enqueue(1 - player.index, player.nextPath, type, player.index, 0);
       player.nextPath ^= 1;
       return { ok: true };
-    }
-
-    // Overtime: monsters sent late in a match have more health, so matches end.
-    overtimeScale() {
-      const over = (this.t - RULES.overtimeAt) / 60;
-      return over > 0 ? Math.pow(RULES.overtimeGrowth, over) : 1;
     }
 
     enqueue(side, path, type, owner, delay, hpScale = 1) {
