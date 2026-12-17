@@ -53,7 +53,7 @@
     footman: { name: 'Footman', cost: 10, income: 2, hp: 75,  speed: 45, armor: 1, bounty: 2, leak: 1, size: 7,  color: '#64b5f6' },
     grunt:   { name: 'Grunt',   cost: 20, income: 3, hp: 160, speed: 45, armor: 2, bounty: 3, leak: 1, size: 9,  color: '#66bb6a' },
     archer:  { name: 'Archer',  cost: 40, income: 4, hp: 260, speed: 55, armor: 1, bounty: 5, leak: 1, size: 8,  color: '#ffb74d' },
-    bat:     { name: 'Bat',     cost: 60, income: 5, hp: 320, speed: 70, armor: 0, bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
+    bat:     { name: 'Bat',     cost: 75, income: 5, hp: 320, speed: 70, armor: 0, bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
     ogre:    { name: 'Ogre',        cost: 120,  income: 6,  hp: 650,  speed: 35,  armor: 4, bounty: 12,  leak: 2, size: 12, color: '#8d6e63' },
     wolf:    { name: 'Wolf Rider',  cost: 240,  income: 7,  hp: 900,  speed: 100, armor: 1, bounty: 20,  leak: 2, size: 10, color: '#a1887f' },
     gryphon: { name: 'Gryphon',     cost: 480,  income: 8,  hp: 2000, speed: 55,  armor: 2, bounty: 35,  leak: 3, size: 12, color: '#ffca28', flying: true },
