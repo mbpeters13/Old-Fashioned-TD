@@ -448,9 +448,8 @@
           this.effects.push({ kind: 'float', x: m.x, y: m.y - 14, text: 'miss', color: '#e0e0e0', until: this.t + 0.6, born: this.t });
           return;
         }
-        // Armor class multiplies the hit, then flat armor takes points off it.
-        const hit = amount * row[def.armor];
-        m.hp -= Math.max(hit * 0.25, hit - flat);
+        // Armor class multiplies the hit, then armor points cut a percentage off it.
+        m.hp -= amount * row[def.armor] * (1 - TD.armorReduction(flat));
       }
       if (m.hp <= 0) this.kill(m);
     }

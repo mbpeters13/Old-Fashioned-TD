@@ -20,7 +20,9 @@
     pathWidth: 40,
     // Enraged: from 15:00 every monster moves 25% faster and has 10% more health (once, no stacking).
     enrageAt: 900, enrageSpeed: 1.25, enrageHp: 1.1,
-    missPerArmor: 0.005, // each point of flat armor: 0.5% chance a hit misses
+    missPerArmor: 0.005,
+    // Armor points cut damage by a percentage: 1 point about 6%, 4 points about 19%.
+    armorPerPoint: 0.06, // each point of flat armor: 0.5% chance a hit misses
   };
 
   // Two fixed paths per side, in local coordinates (x from 0 to SIDE_W).
@@ -83,5 +85,8 @@
     return t.school ? Object.assign({}, TOWERS[t.type], MAGE_PATHS[t.school]) : TOWERS[t.type];
   }
 
-  Object.assign(TD, { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, towerDef, DAMAGE_TABLE, ATTACK_NAMES, ARMOR_NAMES });
+  // Share of damage blocked by armor points (diminishing, never 100%).
+  function armorReduction(a) { return (a * RULES.armorPerPoint) / (1 + a * RULES.armorPerPoint); }
+
+  Object.assign(TD, { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, towerDef, armorReduction, DAMAGE_TABLE, ATTACK_NAMES, ARMOR_NAMES });
 })(globalThis.TD = globalThis.TD || {});

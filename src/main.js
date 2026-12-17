@@ -146,7 +146,7 @@
 
   function describeTower(d) {
     if (d.goldPerSec) return `Makes ${d.goldPerSec.map((g, i) => g + ' gold a second at level ' + (i + 1)).join(', ')}. Does not attack`;
-    if (d.haste) return `Towers in range attack ${d.haste * 100}% faster, and their hits strip ${d.shred} flat armor for 3s. Range ${d.range}, +${d.rangePerLevel} per upgrade. Does not attack`;
+    if (d.haste) return `Towers in range attack ${d.haste * 100}% faster, and their hits strip ${d.shred} armor for 3s. Range ${d.range}, +${d.rangePerLevel} per upgrade. Does not attack`;
     const bits = [`${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
     if (d.rate) bits.push(`every ${d.rate}s`);
@@ -166,7 +166,7 @@
     const vs = {};
     for (const [atk, row] of Object.entries(TD.DAMAGE_TABLE)) vs[atk] = row[d.armor];
     bits.unshift(`${TD.ARMOR_NAMES[d.armor]} armor (${matchups(vs, TD.ATTACK_NAMES)})`);
-    if (d.flat) bits.splice(1, 0, `${d.flat} flat armor (${(d.flat * TD.RULES.missPerArmor * 100).toFixed(1)}% of hits miss)`);
+    if (d.flat) bits.splice(1, 0, `${d.flat} armor (blocks ${Math.round(TD.armorReduction(d.flat) * 100)}% of damage, ${(d.flat * TD.RULES.missPerArmor * 100).toFixed(1)}% of hits miss)`);
     if (d.flying) bits.push('flying');
     if (d.regen) bits.push('regenerates');
     if (d.healAura) bits.push('heals nearby monsters');
