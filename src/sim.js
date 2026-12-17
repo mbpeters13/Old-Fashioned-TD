@@ -380,8 +380,13 @@
     // attack: the tower's attack type; the monster's armor class sets the multiplier.
     damage(m, amount, attack) {
       if (m.hp <= 0) return;
+      const def = MONSTERS[m.type];
       const row = TD.DAMAGE_TABLE[attack];
-      m.hp -= amount * (row ? row[MONSTERS[m.type].armor] : 1);
+      if (!row) { m.hp -= amount; } else {
+        // Armor class multiplies the hit, then flat armor takes points off it.
+        const hit = amount * row[def.armor];
+        m.hp -= Math.max(hit * 0.25, hit - (def.flat || 0));
+      }
       if (m.hp <= 0) this.kill(m);
     }
 
