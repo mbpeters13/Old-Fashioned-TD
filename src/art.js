@@ -104,13 +104,6 @@
     ellipse(g, x, y - 4 * s, 2.5 * s, 1 * s, null, '#8d6e63', 0.5);
   }
 
-  function pond(g, x, y) {
-    ellipse(g, x, y, 30, 14, '#3e6e8e', '#5d4a2e', 3);
-    ellipse(g, x - 6, y - 3, 18, 6, 'rgba(255,255,255,0.15)');
-    for (const [dx, dy] of [[-22, 6], [20, -4], [10, 8]]) { line(g, x + dx, y + dy, x + dx + 1, y + dy - 9, '#558b2f', 1.2); ellipse(g, x + dx + 1, y + dy - 10, 1.4, 3, '#6d4c41'); }
-    ellipse(g, x + 8, y + 3, 4, 2, '#4caf50');
-  }
-
   function paintSide(mine) {
     const c = document.createElement('canvas');
     c.width = SIDE_W; c.height = H;
@@ -179,7 +172,6 @@
       else if (k < 0.9) rock(g, x, y, 0.8 + r() * 0.5);
       else stump(g, x, y, 0.9);
     }
-    pond(g, 320, 40);
 
     // Monsters enter through a dark portal and leave through a castle gate.
     for (const pts of PATHS) {

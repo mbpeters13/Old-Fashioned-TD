@@ -103,7 +103,7 @@
       } else if (e.kind === 'float') {
         const age = game.t - e.born;
         ctx.globalAlpha = Math.max(0, 1 - age / 0.8);
-        ctx.fillStyle = '#ffd54f';
+        ctx.fillStyle = e.color || '#ffd54f';
         ctx.font = 'bold 12px system-ui';
         ctx.textAlign = 'center';
         ctx.fillText(e.text, e.x, e.y - age * 25);

@@ -401,11 +401,17 @@
       const def = MONSTERS[m.type];
       if (shred) { m.shred = m.shredUntil > this.t ? Math.max(m.shred, shred) : shred; m.shredUntil = this.t + 3; }
       const stripped = m.shredUntil > this.t ? m.shred : 0;
+      const flat = Math.max(0, (def.flat || 0) - stripped);
       const row = TD.DAMAGE_TABLE[attack];
       if (!row) { m.hp -= amount; } else {
+        // Each point of flat armor gives a 0.5% chance to dodge the hit.
+        if (this.rng() < flat * RULES.missPerArmor) {
+          this.effects.push({ kind: 'float', x: m.x, y: m.y - 14, text: 'miss', color: '#e0e0e0', until: this.t + 0.6, born: this.t });
+          return;
+        }
         // Armor class multiplies the hit, then flat armor takes points off it.
         const hit = amount * row[def.armor];
-        m.hp -= Math.max(hit * 0.25, hit - Math.max(0, (def.flat || 0) - stripped));
+        m.hp -= Math.max(hit * 0.25, hit - flat);
       }
       if (m.hp <= 0) this.kill(m);
     }

@@ -157,7 +157,7 @@
     const vs = {};
     for (const [atk, row] of Object.entries(TD.DAMAGE_TABLE)) vs[atk] = row[d.armor];
     bits.unshift(`${TD.ARMOR_NAMES[d.armor]} armor (${matchups(vs, TD.ATTACK_NAMES)})`);
-    if (d.flat) bits.splice(1, 0, `${d.flat} flat armor`);
+    if (d.flat) bits.splice(1, 0, `${d.flat} flat armor (${(d.flat * TD.RULES.missPerArmor * 100).toFixed(1)}% of hits miss)`);
     if (d.flying) bits.push('flying');
     if (d.regen) bits.push('regenerates');
     if (d.healAura) bits.push('heals nearby monsters');

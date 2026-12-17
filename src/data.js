@@ -18,6 +18,7 @@
     upgradeDamage: 1.5,
     upgradeRange: 1.08,
     pathWidth: 40,
+    missPerArmor: 0.005, // each point of flat armor: 0.5% chance a hit misses
   };
 
   // Two fixed paths per side, in local coordinates (x from 0 to SIDE_W).
