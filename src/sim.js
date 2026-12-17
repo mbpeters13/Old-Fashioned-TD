@@ -121,7 +121,11 @@
       return { ok: true, tower: t };
     }
 
-    upgradeCost(t) { return Math.round(TOWERS[t.type].cost * RULES.upgradeCostFactor * t.level); }
+    upgradeCost(t) {
+      const def = TOWERS[t.type];
+      if (def.upgradeCosts) return def.upgradeCosts[t.level - 1]; // set per level (Gold Mine)
+      return Math.round(def.cost * RULES.upgradeCostFactor * t.level);
+    }
 
     upgrade(player, id, school) {
       const t = this.towers.find((x) => x.id === id && x.side === player.index);
