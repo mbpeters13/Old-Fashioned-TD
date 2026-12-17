@@ -33,7 +33,7 @@
   // Towers. range and splash in pixels, rate in seconds between attacks, damage per hit.
   // air: can hit flying monsters.
   const TOWERS = {
-    archer: { name: 'Archer Tower', cost: 50, attack: 'pierce',  range: 130, damage: 12, rate: 0.6, air: true,  color: '#7fb3ff', letter: 'A' },
+    archer: { name: 'Archer Tower', cost: 35, attack: 'pierce',  range: 130, damage: 12, rate: 0.6, air: true,  color: '#7fb3ff', letter: 'A' },
     cannon: { name: 'Cannon Tower', cost: 100, attack: 'siege', range: 140, damage: 35, rate: 1.8, air: false, color: '#c9a66b', letter: 'C', splash: 55 },
     mage:   { name: 'Mage Tower',   cost: 120, attack: 'magic', range: 120, damage: 20, rate: 1.0, air: true,  color: '#b58cff', letter: 'M' },
     sky:    { name: 'Sky Ballista', cost: 90, attack: 'pierce',  range: 220, damage: 60, rate: 1.5, air: true,  color: '#4dd0e1', letter: 'SB', airOnly: true },
