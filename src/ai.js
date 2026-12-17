@@ -57,7 +57,7 @@
 
       // With no starting income, the computer must send to earn anything.
       // Keep a small income going first, unless monsters are piling up.
-      if (me.income < 6 && incoming <= mine.length * 3 && me.lives >= 8) {
+      if (me.income < TD.RULES.baseIncome + 6 && incoming <= mine.length * 3 && me.lives >= 8) {
         const cheap = SEND_LIST.filter((s) => MONSTERS[s].cost <= me.gold).slice(0, 2);
         if (cheap.length) { g.apply(this.p, { type: 'send', monster: cheap[cheap.length - 1] }); return; }
       }
