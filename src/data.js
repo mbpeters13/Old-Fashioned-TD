@@ -40,7 +40,7 @@
     lightning: { name: 'Lightning Tower', cost: 150, attack: 'magic', range: 130, damage: 24, rate: 1.3, air: true, color: '#fff176', letter: 'L', chain: 3 },
     // Support tower: towers inside its range attack faster, and their hits strip flat armor.
     banner: { name: 'War Banner',   cost: 125, range: 70,  damage: 0,  rate: 0,   air: false, color: '#ef5350', letter: 'WB', haste: 0.25, shred: 2, rangePerLevel: 30 },
-    mine:   { name: 'Gold Mine',    cost: 500, range: 0,   damage: 0,  rate: 0,   air: false, color: '#ffd54f', letter: 'G', goldPerSec: [1, 2, 5], upgradeCosts: [750, 1000] },
+    mine:   { name: 'Gold Mine',    cost: 200, range: 0,   damage: 0,  rate: 0,   air: false, color: '#ffd54f', letter: 'G', goldPerSec: [1, 2, 5], upgradeCosts: [300, 500] },
   };
 
   // The Mage Tower's first upgrade picks one of these paths. Each replaces the stats it names.
