@@ -16,6 +16,10 @@ friend online.
 The game starts as soon as your friend joins. The host's browser runs the game,
 so the host should keep the game tab in front. Pause is not available online.
 
+When a match ends, both players see a stats table (sends, gold spent, income,
+kills, lives lost). Press **Rematch** to play again: online, the new match
+starts once both players have pressed it.
+
 Connections go straight between your browsers. The free PeerJS server
 (0.peerjs.com) only introduces them. Some strict work or school networks block
 direct connections; home internet normally works.

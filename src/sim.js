@@ -7,6 +7,7 @@
 
   const COLS = SIDE_W / CELL;
   const ROWS = H / CELL;
+  const STAT_KEYS = ['sendGold', 'towerGold', 'built', 'kills', 'livesLost', 'incomeGold', 'bountyGold', 'peakIncome'];
 
   // ---- geometry helpers -------------------------------------------------
   function segDist(px, py, ax, ay, bx, by) {
@@ -74,6 +75,8 @@
       this.players = [0, 1].map((i) => ({
         index: i, gold: RULES.startGold, income: RULES.baseIncome,
         lives: RULES.lives, nextPath: 0, sent: 0, kills: 0,
+        // End-of-match numbers.
+        stats: { sendGold: 0, towerGold: 0, built: 0, kills: 0, livesLost: 0, incomeGold: 0, bountyGold: 0, peakIncome: RULES.baseIncome },
       }));
       this.towers = [];
       this.monsters = [];
@@ -107,6 +110,8 @@
       if (!this.canBuildAt(player.index, col, row)) return { ok: false, reason: 'Can\'t build there' };
       if (player.gold < def.cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= def.cost;
+      player.stats.towerGold += def.cost;
+      player.stats.built++;
       const t = {
         id: this.nextId++, side: player.index, type, col, row, level: 1, spent: def.cost, cooldown: 0, buff: 1,
         x: player.index * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
@@ -128,6 +133,7 @@
       const cost = this.upgradeCost(t);
       if (player.gold < cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= cost;
+      player.stats.towerGold += cost;
       t.spent += cost;
       t.level++;
       if (picking) t.school = school;
@@ -152,6 +158,7 @@
       player.gold -= def.cost;
       player.income += def.income;
       player.sent++;
+      player.stats.sendGold += def.cost;
       // One monster per send, alternating between the two paths.
       this.enqueue(1 - player.index, player.nextPath, type, player.index, 0);
       player.nextPath ^= 1;
@@ -169,7 +176,11 @@
 
       if (this.t >= this.nextIncomeAt) {
         this.nextIncomeAt += RULES.incomeEvery;
-        for (const p of this.players) p.gold += p.income;
+        for (const p of this.players) {
+          p.gold += p.income;
+          p.stats.incomeGold += p.income;
+          p.stats.peakIncome = Math.max(p.stats.peakIncome, p.income);
+        }
       }
 
       // Spawn queued monsters whose time has come.
@@ -234,6 +245,7 @@
         if (m.d >= PATH_INFO[m.path].length) {
           ms.splice(i, 1);
           this.players[m.side].lives -= def.leak;
+          this.players[m.side].stats.livesLost += def.leak;
           this.effects.push({ kind: 'leak', side: m.side, until: this.t + 0.6 });
           continue;
         }
@@ -353,7 +365,7 @@
       const r = (v) => Math.round(v);
       return {
         t: Math.round(this.t * 100) / 100, nextIncomeAt: this.nextIncomeAt, winner: this.winner,
-        players: this.players.map((p) => [r(p.gold), p.income, p.lives, p.sent]),
+        players: this.players.map((p) => [r(p.gold), p.income, p.lives, p.sent, STAT_KEYS.map((k) => p.stats[k])]),
         towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent, t.school || '']),
         monsters: this.monsters.map((m) => [m.id, m.type, m.side, r(m.x), r(m.y), r(m.hp), m.maxHp,
           (m.slowUntil > this.t ? 1 : 0) | (m.stunUntil > this.t ? 2 : 0) | (m.invisible ? 4 : 0)]),
@@ -367,7 +379,10 @@
 
     loadSnapshot(s) {
       this.t = s.t; this.nextIncomeAt = s.nextIncomeAt; this.winner = s.winner;
-      s.players.forEach(([gold, income, lives, sent], i) => Object.assign(this.players[i], { gold, income, lives, sent }));
+      s.players.forEach(([gold, income, lives, sent, stats], i) => {
+        Object.assign(this.players[i], { gold, income, lives, sent });
+        STAT_KEYS.forEach((k, j) => { this.players[i].stats[k] = stats[j]; });
+      });
       this.towers = s.towers.map(([id, side, type, col, row, level, spent, school]) => ({
         id, side, type, col, row, level, spent, school: school || undefined, cooldown: 0, buff: 1,
         x: side * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
@@ -424,6 +439,8 @@
       const defender = this.players[m.side];
       defender.gold += def.bounty;
       defender.kills++;
+      defender.stats.kills++;
+      defender.stats.bountyGold += def.bounty;
       this.effects.push({ kind: 'float', x: m.x, y: m.y - 10, text: '+' + def.bounty, until: this.t + 0.8, born: this.t });
       this.effects.push({ kind: 'poof', x: m.x, y: m.y, size: def.size, color: def.color, seed: m.id, born: this.t, until: this.t + 0.5 });
       for (const o of this.monsters) {

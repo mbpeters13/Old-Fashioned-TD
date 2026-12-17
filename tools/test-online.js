@@ -23,11 +23,14 @@ const { host, friend, deliver } = pair();
 let hostGame = null, friendGame = null, bytes = 0, snaps = 0;
 const errors = [];
 
+let hostStarts = 0, friendStarts = 0, hostAsked = 0, friendAsked = 0;
 const serve = TD.Net.serveFriend(host, {
-  onStart: (seed) => (hostGame = new TD.Game(seed)),
+  onStart: (seed) => { hostStarts++; return (hostGame = new TD.Game(seed)); },
+  onRematchAsked: () => hostAsked++,
 });
 const follow = TD.Net.followHost(friend, {
-  onStart: (seed) => (friendGame = new TD.Game(seed)),
+  onStart: (seed) => { friendStarts++; friendGame = new TD.Game(seed); },
+  onRematchAsked: () => friendAsked++,
   onSnap: (s) => { friendGame.loadSnapshot(s); snaps++; bytes += JSON.stringify(s).length; },
   onError: (r) => errors.push(r),
 });
@@ -66,4 +69,35 @@ for (let i = 0; i < 30 * 120; i++) {
 assert.strictEqual(friendGame.towers.length, hostGame.towers.length, 'towers match');
 assert.strictEqual(friendGame.monsters.length, hostGame.monsters.length, 'monster count matches');
 assert.deepStrictEqual(friendGame.players.map((p) => p.lives), hostGame.players.map((p) => p.lives), 'lives match');
+assert.deepStrictEqual(friendGame.players.map((p) => p.stats), hostGame.players.map((p) => p.stats), 'stats match');
+assert(hostGame.players[0].stats.kills > 0 && hostGame.players[1].stats.sendGold > 0, 'stats are counted');
+
+// Rematch: ignored while the match runs, starts once both players ask.
+follow.requestRematch();
+deliver();
+assert.strictEqual(hostAsked, 0, 'no rematch during a match');
+hostGame.winner = 0;
+serve.flush();
+deliver();
+assert.strictEqual(friendGame.winner, 0, 'friend sees the result');
+follow.requestRematch();
+deliver();
+assert.strictEqual(hostAsked, 1, 'host told the friend wants a rematch');
+assert.strictEqual(hostStarts, 1, 'not started until the host agrees');
+serve.requestRematch();
+deliver();
+assert.strictEqual(hostStarts, 2, 'host started the rematch');
+assert.strictEqual(friendStarts, 2, 'friend started the rematch');
+assert.strictEqual(hostGame.winner, null);
+assert.strictEqual(friendGame.players[0].stats.kills, 0, 'fresh stats');
+// The host can ask first too.
+hostGame.winner = 1;
+serve.flush();
+serve.requestRematch();
+deliver();
+assert.strictEqual(friendAsked, 1, 'friend told the host wants a rematch');
+follow.requestRematch();
+deliver();
+assert.strictEqual(hostStarts, 3, 'second rematch started');
+assert.strictEqual(friendStarts, 3);
 console.log(`ok: ${snaps} snapshots, average ${Math.round(bytes / snaps)} bytes, ${Math.round(bytes / 120 / 1024)} KB per second`);

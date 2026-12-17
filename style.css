@@ -49,3 +49,14 @@ button .key { float: right; font-size: 11px; color: #8b7e66; }
 #lobby.error { color: #ef9a9a; }
 
 #selected-body .row { flex-wrap: wrap; }
+
+/* end-of-match stats */
+.stats { margin: 12px auto; border-collapse: collapse; min-width: 380px; font-size: 15px; }
+.stats th, .stats td { padding: 4px 14px; border-bottom: 1px solid #3a3022; }
+.stats th { color: #c9b38a; font-weight: normal; }
+.stats td:first-child { text-align: left; color: #c9b38a; }
+.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stats td.best { color: #ffd54f; font-weight: bold; }
+.end-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 8px; }
+.end-buttons button { padding: 8px 22px; font-size: 16px; }
+#end-status { min-height: 1.2em; color: #9fd47a; }

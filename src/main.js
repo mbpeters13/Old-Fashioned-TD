@@ -9,7 +9,8 @@
 
   const canvas = $('board');
   const ctx = canvas.getContext('2d');
-  const ui = { me: 0, mode: 'solo', placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false, ended: false };
+  const ui = { me: 0, mode: 'solo', placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false, ended: false,
+    rematch: { mine: false, theirs: false, gone: false } };
   let game = null, ai = null, demoAi = null, last = 0, acc = 0;
   let room = null, session = null;
   const params = new URLSearchParams(location.search);
@@ -51,6 +52,7 @@
         session = TD.Net.serveFriend(conn, {
           onStart: (seed) => beginMatch('host', 0, seed),
           onClose: friendLeft,
+          onRematchAsked: theyWantRematch,
         });
       },
       onError: (text) => lobby(text, true),
@@ -71,6 +73,7 @@
           onSnap: (snap) => { if (game) game.loadSnapshot(snap); },
           onError: toast,
           onClose: friendLeft,
+          onRematchAsked: theyWantRematch,
         });
       },
       onError: (text) => { if (!game) lobby(text, true); },
@@ -80,11 +83,16 @@
   $('join-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') join(); });
 
   function friendLeft() {
-    if (!game || ui.ended) return;
-    ui.ended = true;
-    $('end-title').textContent = 'Disconnected';
-    $('end-text').textContent = 'The connection to your friend was lost.';
-    $('end').classList.remove('hidden');
+    if (!game) return;
+    ui.rematch.gone = true;
+    if (!ui.ended) {
+      ui.ended = true;
+      $('end-title').textContent = 'Disconnected';
+      $('end-text').textContent = 'The connection to your friend was lost.';
+      $('end-stats').innerHTML = '';
+      $('end').classList.remove('hidden');
+    }
+    updateRematch();
   }
 
   function beginMatch(mode, me, seed) {
@@ -93,7 +101,8 @@
     // ?demo=1 lets the computer play your side too, to watch a match.
     demoAi = mode !== 'guest' && params.get('demo') ? new TD.AI(game, me, 0.5) : null;
     Object.assign(ui, { me, mode, placing: null, hover: null, selected: null, paused: false, ended: false,
-      opponentName: mode === 'solo' ? 'Computer' : 'Friend' });
+      opponentName: mode === 'solo' ? 'Computer' : 'Friend',
+      rematch: { mine: false, theirs: false, gone: false } });
     $('start').classList.add('hidden');
     $('end').classList.add('hidden');
     buildButtons();
@@ -278,15 +287,64 @@
     $('btn-sell').onclick = () => { act({ type: 'sell', id: t.id }); ui.selected = null; };
   }
 
+  // ---- end of match: stats, rematch ----
+  // Each row: label, how to read it from a player, and whether more is better (null: no highlight).
+  const STAT_ROWS = [
+    ['Monsters sent', (p) => p.sent, true],
+    ['Gold spent on sends', (p) => p.stats.sendGold, true],
+    ['Gold spent on towers', (p) => p.stats.towerGold, null],
+    ['Towers built', (p) => p.stats.built, null],
+    ['Peak income', (p) => p.stats.peakIncome, true],
+    ['Gold from income', (p) => p.stats.incomeGold, true],
+    ['Gold from kills', (p) => p.stats.bountyGold, true],
+    ['Monsters killed', (p) => p.stats.kills, true],
+    ['Lives lost', (p) => p.stats.livesLost, false],
+  ];
+
   function showEnd() {
     ui.ended = true;
     const w = game.winner;
     $('end-title').textContent = w === 'draw' ? 'Draw!' : w === ui.me ? 'Victory!' : 'Defeat';
     const mins = Math.floor(game.t / 60), secs = Math.floor(game.t % 60);
-    $('end-text').textContent = `The match lasted ${mins}m ${secs}s. You sent monsters ${game.players[ui.me].sent} times.`;
+    $('end-text').textContent = `The match lasted ${mins}m ${secs}s.`;
+    const me = game.players[ui.me], them = game.players[1 - ui.me];
+    const cell = (v, o, more) => `<td class="num${more !== null && v !== o && (v > o) === more ? ' best' : ''}">${Math.round(v).toLocaleString()}</td>`;
+    $('end-stats').innerHTML = `<tr><th></th><th>You</th><th>${ui.opponentName}</th></tr>` +
+      STAT_ROWS.map(([label, get, more]) => {
+        const a = get(me), b = get(them);
+        return `<tr><td>${label}</td>${cell(a, b, more)}${cell(b, a, more)}</tr>`;
+      }).join('');
     $('end').classList.remove('hidden');
+    updateRematch();
   }
-  $('again').onclick = showStart;
+
+  function updateRematch() {
+    const r = ui.rematch, online = ui.mode !== 'solo';
+    const btn = $('rematch');
+    let status = '';
+    if (online && r.gone) status = 'Your friend left the game.';
+    else if (online && r.mine && r.theirs) status = 'Starting…';
+    else if (online && r.mine) status = 'Waiting for your friend to accept…';
+    else if (online && r.theirs) status = 'Your friend wants a rematch!';
+    $('end-status').textContent = status;
+    btn.textContent = online && r.theirs && !r.mine ? 'Accept rematch' : 'Rematch';
+    btn.disabled = !game || game.winner === null || (online && (r.gone || r.mine));
+  }
+
+  function theyWantRematch() {
+    ui.rematch.theirs = true;
+    updateRematch();
+  }
+
+  $('rematch').onclick = () => {
+    if (!game || game.winner === null) return;
+    if (ui.mode === 'solo') return beginMatch('solo', 0, Math.floor(Math.random() * 1e9));
+    if (!session || ui.rematch.gone || ui.rematch.mine) return;
+    ui.rematch.mine = true;
+    updateRematch();
+    session.requestRematch(); // the new match starts when both have asked
+  };
+  $('menu').onclick = showStart;
 
   // ---- main loop ----
   function frame(now) {
@@ -311,6 +369,8 @@
     }
     requestAnimationFrame(frame);
   }
+
+  TD.currentGame = () => game; // for tests in the browser console
 
   showStart();
   if (params.get('play')) $('btn-solo').onclick();
