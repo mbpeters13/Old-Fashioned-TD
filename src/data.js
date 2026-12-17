@@ -12,6 +12,7 @@
     startGold: 50,
     baseIncome: 5,
     incomeEvery: 10,     // seconds between income payments
+    firstIncome: 3,      // the first payout comes early so the opening isn't a long wait
     sellRefund: 0.7,
     maxLevel: 3,
     upgradeCostFactor: 0.75, // each upgrade costs 75% of the tower's base cost, times its level

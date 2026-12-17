@@ -82,7 +82,7 @@
       this.monsters = [];
       this.effects = [];
       this.queue = [];
-      this.nextIncomeAt = RULES.incomeEvery;
+      this.nextIncomeAt = RULES.firstIncome;
       this.winner = null; // 0, 1 or 'draw'
       this.enraged = false;
       this.log = [];
