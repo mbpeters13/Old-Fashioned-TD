@@ -84,6 +84,7 @@
       this.queue = [];
       this.nextIncomeAt = RULES.incomeEvery;
       this.winner = null; // 0, 1 or 'draw'
+      this.enraged = false;
       this.log = [];
     }
 
@@ -183,6 +184,15 @@
         }
       }
 
+      // Enraged: one-time boost. Monsters already out get the extra health too.
+      if (!this.enraged && this.t >= RULES.enrageAt) {
+        this.enraged = true;
+        for (const m of this.monsters) {
+          m.maxHp = Math.round(m.maxHp * RULES.enrageHp);
+          m.hp = Math.round(m.hp * RULES.enrageHp);
+        }
+      }
+
       // Spawn queued monsters whose time has come.
       for (let i = this.queue.length - 1; i >= 0; i--) {
         const q = this.queue[i];
@@ -201,7 +211,7 @@
 
     spawn(side, path, type, owner, hpScale, d) {
       const def = MONSTERS[type];
-      const hp = Math.round(def.hp * hpScale);
+      const hp = Math.round(def.hp * hpScale * (this.enraged ? RULES.enrageHp : 1));
       const m = {
         id: this.nextId++, side, path, type, owner, d, hp, maxHp: hp,
         slow: 1, slowUntil: 0, stunUntil: 0, invisible: false, nextInvisAt: this.t + 2 + this.rng() * 2,
@@ -234,7 +244,7 @@
       for (let i = ms.length - 1; i >= 0; i--) {
         const m = ms[i];
         const def = MONSTERS[m.type];
-        let speed = def.speed;
+        let speed = def.speed * (this.enraged ? RULES.enrageSpeed : 1);
         if (m.slowUntil > this.t) speed *= m.slow; else m.slow = 1;
         if (m.stunUntil > this.t) speed = 0;
         for (const o of ms) {
@@ -379,6 +389,7 @@
 
     loadSnapshot(s) {
       this.t = s.t; this.nextIncomeAt = s.nextIncomeAt; this.winner = s.winner;
+      this.enraged = s.t >= RULES.enrageAt;
       s.players.forEach(([gold, income, lives, sent, stats], i) => {
         Object.assign(this.players[i], { gold, income, lives, sent });
         STAT_KEYS.forEach((k, j) => { this.players[i].stats[k] = stats[j]; });

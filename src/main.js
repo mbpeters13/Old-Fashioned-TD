@@ -256,7 +256,9 @@
     const stats = (p) => `<span>Lives <b>${p.lives}</b></span><span>Gold <b>${Math.floor(p.gold)}</b></span><span>Income <b>${p.income}</b></span>`;
     $('stats-me').innerHTML = `<span style="color:#ffd54f">You</span>` + stats(me);
     $('stats-them').innerHTML = stats(them) + `<span style="color:#e57373">${ui.opponentName}</span>`;
-    $('clock').innerHTML = `Time ${clock(game.t)} · income in ${fmt(game.nextIncomeAt - game.t)}${ui.paused ? ' · <b>PAUSED (P)</b>' : ''}`;
+    const left = RULES.enrageAt - game.t;
+    const rage = left <= 0 ? ' · <b class="rage">ENRAGED</b>' : left <= 120 ? ` · <span class="rage">enraged in ${clock(left)}</span>` : '';
+    $('clock').innerHTML = `Time ${clock(game.t)} · income in ${fmt(game.nextIncomeAt - game.t)}${rage}${ui.paused ? ' · <b>PAUSED (P)</b>' : ''}`;
 
     for (const b of document.querySelectorAll('#build button, #send button')) {
       b.disabled = me.gold < Number(b.dataset.cost);

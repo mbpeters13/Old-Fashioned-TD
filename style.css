@@ -60,3 +60,5 @@ button .key { float: right; font-size: 11px; color: #8b7e66; }
 .end-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 8px; }
 .end-buttons button { padding: 8px 22px; font-size: 16px; }
 #end-status { min-height: 1.2em; color: #9fd47a; }
+
+.rage { color: #ff5a3c; }

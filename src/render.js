@@ -62,6 +62,17 @@
     const t = game.t;
     const def = MONSTERS[m.type];
     ctx.globalAlpha = m.invisible ? 0.25 : 1;
+    if (game.enraged) {
+      // Enraged: a pulsing red glow under every monster.
+      const r = def.size + 6 + Math.sin(t * 8 + m.id) * 2;
+      const g = ctx.createRadialGradient(m.x, m.y, def.size * 0.4, m.x, m.y, r);
+      g.addColorStop(0, 'rgba(255,40,20,0.55)');
+      g.addColorStop(1, 'rgba(255,40,20,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     TD.Art.monster(ctx, game, m, def);
     if (m.slowUntil > t) {
       ctx.strokeStyle = '#80deea';
@@ -141,5 +152,29 @@
     for (const m of game.monsters) if (MONSTERS[m.type].flying) drawMonster(ctx, game, m);
     drawEffects(ctx, game);
     drawPlacement(ctx, game, ui);
+    drawEnrageBanner(ctx, game);
   };
+
+  // "ENRAGED!" across the board for a few seconds when 15:00 arrives.
+  function drawEnrageBanner(ctx, game) {
+    const since = game.t - TD.RULES.enrageAt;
+    if (since < 0 || since > 4) return;
+    const a = Math.min(1, since * 3, (4 - since) * 2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(60,0,0,0.55)';
+    ctx.fillRect(0, H / 2 - 60, SIDE_W * 2, 120);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 56px Georgia, serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#2a0000';
+    ctx.strokeText('ENRAGED!', SIDE_W, H / 2 - 12);
+    ctx.fillStyle = '#ff5a3c';
+    ctx.fillText('ENRAGED!', SIDE_W, H / 2 - 12);
+    ctx.font = '20px system-ui';
+    ctx.fillStyle = '#ffd0c0';
+    ctx.fillText('Monsters move 25% faster and have 10% more health', SIDE_W, H / 2 + 34);
+    ctx.restore();
+  }
 })(globalThis.TD = globalThis.TD || {});

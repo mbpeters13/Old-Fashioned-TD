@@ -18,6 +18,8 @@
     upgradeDamage: 1.5,
     upgradeRange: 1.08,
     pathWidth: 40,
+    // Enraged: from 15:00 every monster moves 25% faster and has 10% more health (once, no stacking).
+    enrageAt: 900, enrageSpeed: 1.25, enrageHp: 1.1,
     missPerArmor: 0.005, // each point of flat armor: 0.5% chance a hit misses
   };
 
