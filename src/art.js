@@ -372,6 +372,34 @@
       if (t.level >= 2) line(ctx, x - 3, y - 17, x + 17, y - 15 + w(3), '#ffd54f', 1.2);
       if (t.level >= 3) for (const d of [-1, 1]) pennant(ctx, x - 4 + d * 10, y + 3, '#ffd54f', game, t.id + d, 6);
     },
+    slayer(ctx, x, y, t, game) {
+      // A dark timber hunting lodge with a trophy skull and crossed blades.
+      const prey = t.prey ? TD.PREY_COLORS[t.prey] : '#9e9e9e';
+      stoneWall(ctx, x, y - 4, 22, 14, ['#6d5f52', '#433a31']);
+      poly(ctx, [[x - 14, y - 4], [x, y - 22], [x + 14, y - 4]], grad(ctx, 0, y - 22, 0, y - 4, '#5d4037', '#3e2723'), '#1b120d');
+      for (const k of [-6, 0, 6]) line(ctx, x + k * 0.9, y - 5, x + k * 0.3, y - 18, 'rgba(0,0,0,0.3)', 0.8);
+      rect(ctx, x - 3, y + 2, 6, 8, '#2b1d14', '#120c08');
+      // Crossed blades over the door.
+      line(ctx, x - 9, y - 1, x + 9, y - 15, '#cfd8dc', 1.6);
+      line(ctx, x + 9, y - 1, x - 9, y - 15, '#cfd8dc', 1.6);
+      circle(ctx, x - 9, y - 1, 1.4, '#6d4c41'); circle(ctx, x + 9, y - 1, 1.4, '#6d4c41');
+      // Trophy skull with horns at the peak.
+      ellipse(ctx, x, y - 21, 3.6, 3, '#eeeeee', '#616161', 0.6);
+      circle(ctx, x - 1.3, y - 21.4, 0.8, '#212121'); circle(ctx, x + 1.3, y - 21.4, 0.8, '#212121');
+      for (const d of [-1, 1]) {
+        ctx.strokeStyle = '#d7ccc8'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x + d * 3, y - 22); ctx.quadraticCurveTo(x + d * 9, y - 25, x + d * 8, y - 31); ctx.stroke();
+      }
+      // Its eyes glow in the colour of its prey once one is chosen.
+      if (t.prey) {
+        const pulse = 0.5 + 0.5 * Math.sin(game.t * 5 + t.id);
+        ctx.save(); ctx.globalAlpha *= 0.4 + 0.4 * pulse; circle(ctx, x, y - 21, 6, prey); ctx.restore();
+        circle(ctx, x - 1.3, y - 21.4, 0.8, prey); circle(ctx, x + 1.3, y - 21.4, 0.8, prey);
+      }
+      if (t.level >= 2) goldTrim(ctx, x, y - 5, 22);
+      pennant(ctx, x + 11, y - 8, prey, game, t.id);
+      if (t.level >= 3) pennant(ctx, x - 11, y - 8, '#ffd54f', game, t.id + 2, 7);
+    },
     mine(ctx, x, y, t) {
       poly(ctx, [[x - 17, y + 10], [x - 10, y - 12], [x + 2, y - 16], [x + 10, y - 12], [x + 17, y + 10]], grad(ctx, 0, y - 16, 0, y + 10, '#9a8b74', '#5e523f'), '#3e3528');
       for (const [dx, dy] of [[-8, -4], [6, -8], [10, 2], [-12, 4]]) ellipse(ctx, x + dx, y + dy, 2.5, 1.5, 'rgba(0,0,0,0.2)');
@@ -602,6 +630,12 @@
     } else if (s === 'frost') {
       ctx.save(); ctx.translate(x, y); ctx.rotate(a);
       poly(ctx, [[5, 0], [0, -2.5], [-6, 0], [0, 2.5]], '#e0f7fa', '#26c6da', 0.8);
+      ctx.restore();
+    } else if (s === 'slayer') {
+      // A spinning throwing axe.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(game.t * 25);
+      line(ctx, -4, 0, 4, 0, '#6d4c41', 1.4);
+      poly(ctx, [[3, -1], [6, -4], [7, 0], [6, 4], [3, 1]], '#cfd8dc', '#455a64', 0.6);
       ctx.restore();
     } else if (s === 'fire') {
       ctx.save(); ctx.globalAlpha *= 0.5; circle(ctx, x - Math.cos(a) * 4, y - Math.sin(a) * 4, 3, '#ff9800'); ctx.restore();

@@ -11,18 +11,18 @@
 // Shows every tower and monster at 3x size, for checking the artwork.
 const ctx = document.getElementById('c').getContext('2d');
 const game = new TD.Game(1);
-const towers = [['archer'], ['cannon'], ['mage'], ['mage', 'frost'], ['mage', 'fire'], ['mage', 'arcane'], ['sky'], ['lightning'], ['banner'], ['mine']];
+const towers = [['archer'], ['cannon'], ['mage'], ['mage', 'frost'], ['mage', 'fire'], ['mage', 'arcane'], ['sky'], ['lightning'], ['banner'], ['mine'], ['slayer'], ['slayer', undefined, 'plate']];
 function frame(now) {
   game.t = now / 1000;
   ctx.clearRect(0, 0, 1320, 560);
   ctx.font = '13px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-  towers.forEach(([type, school], i) => {
-    const t = { id: i, side: 0, type, school, x: 0, y: 0, level: 3 };
+  towers.forEach(([type, school, prey], i) => {
+    const t = { id: i, side: 0, type, school, prey, x: 0, y: 0, level: 3 };
     const def = TD.towerDef(t);
-    ctx.save(); ctx.translate(66 + i * 130, 150); ctx.scale(3, 3);
+    ctx.save(); ctx.translate(55 + i * 110, 150); ctx.scale(3, 3);
     TD.Art.tower(ctx, game, t, def);
     ctx.restore();
-    ctx.fillText(def.name, 66 + i * 130, 240);
+    ctx.fillText(def.name, 55 + i * 110, 240);
   });
   TD.SEND_LIST.forEach((type, i) => {
     const def = TD.MONSTERS[type];

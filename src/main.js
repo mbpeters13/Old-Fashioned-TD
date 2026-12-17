@@ -2,7 +2,7 @@
 (function (TD) {
   'use strict';
   const { SIDE_W, H, CELL, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, RULES, towerDef } = TD;
-  const BUILD_KEYS = ['q', 'w', 'e', 'r', 't', 'y', 'u'];
+  const BUILD_KEYS = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i'];
   const SEND_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
   const STEP = 1 / 30;
   const $ = (id) => document.getElementById(id);
@@ -122,7 +122,7 @@
       const b = document.createElement('button');
       b.dataset.cost = d.cost;
       b.dataset.tower = t;
-      b.title = describeTower(d) + (t === 'mage' ? '. First upgrade: Frost, Fire or Arcane' : '');
+      b.title = describeTower(d) + (t === 'mage' ? '. First upgrade: Frost, Fire or Arcane' : t === 'slayer' ? `. First upgrade picks an armor class to hunt: +${TD.PREY_BONUS[1] * 100}% damage to it, +${TD.PREY_BONUS[2] * 100}% at level 3` : '');
       b.innerHTML = `<span class="key">${BUILD_KEYS[i].toUpperCase()}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost} gold${d.attack ? ' · ' + TD.ATTACK_NAMES[d.attack] : ''}</span>`;
       b.onclick = () => startPlacing(t);
       $('build').appendChild(b);
@@ -147,7 +147,7 @@
   function describeTower(d) {
     if (d.goldPerSec) return `Makes ${d.goldPerSec.map((g, i) => g + ' gold a second at level ' + (i + 1)).join(', ')}. Does not attack`;
     if (d.haste) return `Towers in range attack ${d.haste * 100}% faster, and monsters they hit take ${d.expose * 100}% more damage for 3s. Range ${d.range}, +${d.rangePerLevel} per upgrade. Does not attack`;
-    const bits = [`${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
+    const bits = [d.attack === 'pure' ? 'Pure attack (full damage to every armor class)' : `${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
     if (d.rate) bits.push(`every ${d.rate}s`);
     bits.push(d.airOnly ? 'flying only' : d.air ? 'hits flying' : 'ground only');
@@ -240,6 +240,7 @@
     else if (k === 'a' && ui.selected) {
       const t = game.towers.find((x) => x.id === ui.selected);
       if (t && t.type === 'mage' && !t.school) toast('Pick Frost, Fire or Arcane below');
+      else if (t && t.type === 'slayer' && !t.prey) toast('Pick the armor class to hunt below');
       else act({ type: 'upgrade', id: ui.selected });
     }
     else if (k === 's' && ui.selected) { act({ type: 'sell', id: ui.selected }); ui.selected = null; }
@@ -275,15 +276,19 @@
     const canUp = t.level < RULES.maxLevel;
     const cost = game.upgradeCost(t), poor = me.gold < cost ? 'disabled' : '';
     const picking = t.type === 'mage' && !t.school;
+    const hunting = t.type === 'slayer' && !t.prey;
     let up = '<span class="hint">Max level</span>';
     if (picking) {
       up = Object.entries(MAGE_PATHS).map(([id, m]) => `<button data-school="${id}" title="${m.blurb}" ${poor}><span class="name" style="color:${m.color}">${m.name.replace(' Tower', '')}</span><span class="meta">${cost}g · ${m.blurb}</span></button>`).join('');
+    } else if (hunting) {
+      up = Object.keys(TD.PREY_COLORS).map((a) => `<button data-prey="${a}" ${poor}><span class="name" style="color:${TD.PREY_COLORS[a]}">${TD.ARMOR_NAMES[a]}</span><span class="meta">${cost}g · +${TD.PREY_BONUS[1] * 100}% vs ${TD.ARMOR_NAMES[a]}</span></button>`).join('');
     } else if (canUp) {
       up = `<button id="btn-up" ${poor}>Upgrade (A) · ${cost}g</button>`;
     }
-    body.innerHTML = `<div><b style="color:${d.color}">${d.name}</b> · level ${t.level}</div><div class="hint">${describeTower(d)}</div>
+    body.innerHTML = `<div><b style="color:${d.color}">${d.name}</b> · level ${t.level}</div><div class="hint">${describeTower(d)}${t.prey ? `. Hunts <b style="color:${TD.PREY_COLORS[t.prey]}">${TD.ARMOR_NAMES[t.prey]}</b>: +${TD.PREY_BONUS[t.level - 1] * 100}% damage` : ''}</div>
       <div class="row">${up}<button id="btn-sell">Sell (S) · ${Math.floor(t.spent * RULES.sellRefund)}g</button></div>`;
-    if (picking) for (const b of body.querySelectorAll('[data-school]')) b.onclick = () => act({ type: 'upgrade', id: t.id, school: b.dataset.school });
+    if (hunting) for (const b of body.querySelectorAll('[data-prey]')) b.onclick = () => act({ type: 'upgrade', id: t.id, prey: b.dataset.prey });
+    else if (picking) for (const b of body.querySelectorAll('[data-school]')) b.onclick = () => act({ type: 'upgrade', id: t.id, school: b.dataset.school });
     else if (canUp) $('btn-up').onclick = () => act({ type: 'upgrade', id: t.id });
     $('btn-sell').onclick = () => { act({ type: 'sell', id: t.id }); ui.selected = null; };
   }

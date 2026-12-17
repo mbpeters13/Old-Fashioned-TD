@@ -77,7 +77,8 @@
         if (up.length) {
           const t = up[Math.floor(g.rng() * up.length)];
           const schools = Object.keys(MAGE_PATHS);
-          g.apply(this.p, { type: 'upgrade', id: t.id, school: schools[Math.floor(g.rng() * schools.length)] });
+          const preys = Object.keys(TD.DAMAGE_TABLE.pure);
+          g.apply(this.p, { type: 'upgrade', id: t.id, school: schools[Math.floor(g.rng() * schools.length)], prey: preys[Math.floor(g.rng() * preys.length)] });
           return;
         }
       }

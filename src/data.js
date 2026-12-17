@@ -40,6 +40,8 @@
     // Support tower: towers inside its range attack faster, and monsters they hit take more damage.
     banner: { name: 'War Banner',   cost: 125, range: 70,  damage: 0,  rate: 0,   air: false, color: '#ef5350', letter: 'WB', haste: 0.25, expose: 0.15, rangePerLevel: 30 },
     mine:   { name: 'Gold Mine',    cost: 200, range: 0,   damage: 0,  rate: 0,   air: false, color: '#ffd54f', letter: 'G', goldPerSec: [1, 2, 5], upgradeCosts: [300, 500] },
+    // Pure damage: full damage to every armor class. Its first upgrade picks a prey class to hunt.
+    slayer: { name: 'Slayer Tower', cost: 140, attack: 'pure', range: 135, damage: 18, rate: 0.9, air: true, color: '#e57373', letter: 'Sl' },
   };
 
   // The Mage Tower's first upgrade picks one of these paths. Each replaces the stats it names.
@@ -48,6 +50,10 @@
     fire:   { name: 'Fire Tower',   damage: 14,  rate: 0.3, color: '#ff7043', letter: 'Fi', blurb: 'Very fast firing' },
     arcane: { name: 'Arcane Tower', damage: 120, rate: 2.5, color: '#e040fb', letter: 'Ar', range: 150, blurb: 'Huge damage, slow attack' },
   };
+
+  // The Slayer Tower's prey: extra damage against one armor class, by tower level (1, 2, 3).
+  const PREY_BONUS = [0, 0.05, 0.10];
+  const PREY_COLORS = { cloth: '#ce93d8', leather: '#bcaaa4', plate: '#b0bec5', beast: '#a5d6a7' };
 
   // Monsters you send. One send = one monster, on alternating paths.
   // income: added to the sender's income for the rest of the match.
@@ -70,8 +76,9 @@
     pierce: { cloth: 1.5,  leather: 1.0,  plate: 0.75, beast: 1.25 },
     siege:  { cloth: 0.75, leather: 1.0,  plate: 1.5,  beast: 1.0 },
     magic:  { cloth: 1.0,  leather: 0.75, plate: 1.0, beast: 1.5 },
+    pure:   { cloth: 1.0,  leather: 1.0,  plate: 1.0, beast: 1.0 },
   };
-  const ATTACK_NAMES = { pierce: 'Pierce', siege: 'Siege', magic: 'Magic' };
+  const ATTACK_NAMES = { pierce: 'Pierce', siege: 'Siege', magic: 'Magic', pure: 'Pure' };
   const ARMOR_NAMES = { cloth: 'Cloth', leather: 'Leather', plate: 'Plate', beast: 'Beast' };
 
   const TOWER_LIST = Object.keys(TOWERS);
@@ -82,5 +89,5 @@
     return t.school ? Object.assign({}, TOWERS[t.type], MAGE_PATHS[t.school]) : TOWERS[t.type];
   }
 
-  Object.assign(TD, { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, towerDef, DAMAGE_TABLE, ATTACK_NAMES, ARMOR_NAMES });
+  Object.assign(TD, { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, towerDef, PREY_BONUS, PREY_COLORS, DAMAGE_TABLE, ATTACK_NAMES, ARMOR_NAMES });
 })(globalThis.TD = globalThis.TD || {});

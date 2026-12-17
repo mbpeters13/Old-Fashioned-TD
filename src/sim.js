@@ -3,7 +3,7 @@
 // Player 0 defends the left side, player 1 the right side.
 (function (TD) {
   'use strict';
-  const { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, towerDef } = TD;
+  const { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, PREY_BONUS, DAMAGE_TABLE, towerDef } = TD;
 
   const COLS = SIDE_W / CELL;
   const ROWS = H / CELL;
@@ -93,7 +93,7 @@
       if (this.winner !== null) return { ok: false, reason: 'Game over' };
       const player = this.players[p];
       if (cmd.type === 'build') return this.build(player, cmd.tower, cmd.col, cmd.row);
-      if (cmd.type === 'upgrade') return this.upgrade(player, cmd.id, cmd.school);
+      if (cmd.type === 'upgrade') return this.upgrade(player, cmd.id, cmd.school, cmd.prey);
       if (cmd.type === 'sell') return this.sell(player, cmd.id);
       if (cmd.type === 'send') return this.send(player, cmd.monster);
       return { ok: false, reason: 'Unknown command' };
@@ -127,13 +127,16 @@
       return Math.round(def.cost * RULES.upgradeCostFactor * t.level);
     }
 
-    upgrade(player, id, school) {
+    upgrade(player, id, school, prey) {
       const t = this.towers.find((x) => x.id === id && x.side === player.index);
       if (!t) return { ok: false, reason: 'No such tower' };
       if (t.level >= RULES.maxLevel) return { ok: false, reason: 'Already max level' };
       // The Mage Tower's first upgrade picks Frost, Fire or Arcane.
       const picking = t.type === 'mage' && !t.school;
       if (picking && !MAGE_PATHS[school]) return { ok: false, reason: 'Pick Frost, Fire or Arcane' };
+      // The Slayer Tower's first upgrade picks the armor class it hunts.
+      const hunting = t.type === 'slayer' && !t.prey;
+      if (hunting && !(prey in DAMAGE_TABLE.pure)) return { ok: false, reason: 'Pick Cloth, Leather, Plate or Beast' };
       const cost = this.upgradeCost(t);
       if (player.gold < cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= cost;
@@ -141,6 +144,7 @@
       t.spent += cost;
       t.level++;
       if (picking) t.school = school;
+      if (hunting) t.prey = prey;
       return { ok: true };
     }
 
@@ -327,7 +331,7 @@
         if (def.stun) {
           const hit = this.monsters.filter((m) => m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - t.x, m.y - t.y) <= r);
           if (!hit.length) continue;
-          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack, t.expose); }
+          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack, t.expose, t); }
           this.effects.push({ kind: 'ring', x: t.x, y: t.y, r, color: def.color, until: this.t + 0.4 });
           t.cooldown = def.rate / (t.haste || 1);
           continue;
@@ -351,12 +355,12 @@
           this.effects.push({ kind: 'blast', x: target.x, y: target.y, r: def.splash, color: def.color, born: this.t + 0.3, until: this.t + 0.6 });
           const tx = target.x, ty = target.y;
           for (const m of this.monsters.slice()) {
-            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.expose);
+            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack, t.expose, t);
           }
         } else if (def.chain) {
           const hitSet = new Set([target]);
           let cur = target;
-          this.damage(cur, dmg, def.attack, t.expose);
+          this.damage(cur, dmg, def.attack, t.expose, t);
           for (let j = 0; j < def.chain; j++) {
             let next = null, best = 80;
             for (const m of this.monsters) {
@@ -367,12 +371,12 @@
             if (!next) break;
             this.effects.push({ kind: 'shot', style: 'lightning', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, born: this.t, until: this.t + 0.12 });
             hitSet.add(next);
-            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.expose);
+            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack, t.expose, t);
             cur = next;
           }
         } else {
           if (def.slowOnHit) { target.slow = Math.min(target.slow, def.slowOnHit); target.slowUntil = this.t + 1.5; }
-          this.damage(target, dmg, def.attack, t.expose);
+          this.damage(target, dmg, def.attack, t.expose, t);
         }
       }
     }
@@ -389,7 +393,7 @@
       return {
         t: Math.round(this.t * 100) / 100, nextIncomeAt: this.nextIncomeAt, winner: this.winner,
         players: this.players.map((p) => [r(p.gold), p.income, p.lives, p.sent, STAT_KEYS.map((k) => p.stats[k])]),
-        towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent, t.school || '']),
+        towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent, t.school || '', t.prey || '']),
         monsters: this.monsters.map((m) => [m.id, m.type, m.side, r(m.x), r(m.y), r(m.hp), m.maxHp,
           (m.slowUntil > this.t ? 1 : 0) | (m.stunUntil > this.t ? 2 : 0) | (m.invisible ? 4 : 0)]),
         effects: this.effects.map((e) => {
@@ -407,8 +411,8 @@
         Object.assign(this.players[i], { gold, income, lives, sent });
         STAT_KEYS.forEach((k, j) => { this.players[i].stats[k] = stats[j]; });
       });
-      this.towers = s.towers.map(([id, side, type, col, row, level, spent, school]) => ({
-        id, side, type, col, row, level, spent, school: school || undefined, cooldown: 0, buff: 1,
+      this.towers = s.towers.map(([id, side, type, col, row, level, spent, school, prey]) => ({
+        id, side, type, col, row, level, spent, school: school || undefined, prey: prey || undefined, cooldown: 0, buff: 1,
         x: side * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
       }));
       // Keep existing monsters so they can glide smoothly between snapshots.
@@ -435,14 +439,16 @@
 
     // attack: the tower's attack type; the monster's armor class sets the multiplier.
     // expose: monsters hit by towers near a War Banner take extra damage for 3 seconds.
-    damage(m, amount, attack, expose) {
+    damage(m, amount, attack, expose, tower) {
       if (m.hp <= 0) return;
       const def = MONSTERS[m.type];
       if (expose) { m.expose = m.exposeUntil > this.t ? Math.max(m.expose, expose) : expose; m.exposeUntil = this.t + 3; }
       const extra = m.exposeUntil > this.t ? m.expose : 0;
       // Armor class: 150% against its weakness, 75% when resisted, else 100%.
       const row = TD.DAMAGE_TABLE[attack];
-      m.hp -= amount * (row ? row[def.armor] : 1) * (1 + extra);
+      // Slayer Tower: bonus against its prey class.
+      const prey = tower && tower.prey === def.armor ? 1 + PREY_BONUS[tower.level - 1] : 1;
+      m.hp -= amount * (row ? row[def.armor] : 1) * (1 + extra) * prey;
       if (m.hp <= 0) this.kill(m);
     }
 
