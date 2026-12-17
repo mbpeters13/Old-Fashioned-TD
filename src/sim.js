@@ -270,7 +270,7 @@
         }
         if (def.poisonAura) {
           for (const m of this.monsters.slice()) {
-            if (m.side === t.side && !MONSTERS[m.type].flying && Math.hypot(m.x - t.x, m.y - t.y) <= r) this.damage(m, def.poisonAura * lvl * t.buff * dt, true);
+            if (m.side === t.side && !MONSTERS[m.type].flying && Math.hypot(m.x - t.x, m.y - t.y) <= r) this.damage(m, def.poisonAura * lvl * t.buff * dt, null);
           }
         }
         if (!def.rate) continue;
@@ -281,7 +281,7 @@
         if (def.stun) {
           const hit = this.monsters.filter((m) => m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - t.x, m.y - t.y) <= r);
           if (!hit.length) continue;
-          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff); }
+          for (const m of hit) { m.stunUntil = this.t + def.stun; this.damage(m, def.damage * lvl * t.buff, def.attack); }
           this.effects.push({ kind: 'ring', x: t.x, y: t.y, r, color: def.color, until: this.t + 0.4 });
           t.cooldown = def.rate;
           continue;
@@ -303,12 +303,12 @@
           this.effects.push({ kind: 'ring', x: target.x, y: target.y, r: def.splash, color: def.color, until: this.t + 0.25 });
           const tx = target.x, ty = target.y;
           for (const m of this.monsters.slice()) {
-            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg);
+            if (m.side === t.side && this.targetable(m, def) && Math.hypot(m.x - tx, m.y - ty) <= def.splash) this.damage(m, dmg, def.attack);
           }
         } else if (def.chain) {
           const hitSet = new Set([target]);
           let cur = target;
-          this.damage(cur, dmg);
+          this.damage(cur, dmg, def.attack);
           for (let j = 0; j < def.chain; j++) {
             let next = null, best = 80;
             for (const m of this.monsters) {
@@ -319,12 +319,12 @@
             if (!next) break;
             this.effects.push({ kind: 'shot', x1: cur.x, y1: cur.y, x2: next.x, y2: next.y, color: def.color, until: this.t + 0.12 });
             hitSet.add(next);
-            this.damage(next, dmg * Math.pow(0.7, j + 1));
+            this.damage(next, dmg * Math.pow(0.7, j + 1), def.attack);
             cur = next;
           }
         } else {
           if (def.slowOnHit) { target.slow = Math.min(target.slow, def.slowOnHit); target.slowUntil = this.t + 1.5; }
-          this.damage(target, dmg);
+          this.damage(target, dmg, def.attack);
         }
       }
     }
@@ -377,10 +377,11 @@
       }
     }
 
-    damage(m, amount, ignoreArmor = false) {
+    // attack: the tower's attack type; the monster's armor class sets the multiplier.
+    damage(m, amount, attack) {
       if (m.hp <= 0) return;
-      const armor = ignoreArmor ? 0 : MONSTERS[m.type].armor;
-      m.hp -= Math.max(amount * 0.25, amount - armor);
+      const row = TD.DAMAGE_TABLE[attack];
+      m.hp -= amount * (row ? row[MONSTERS[m.type].armor] : 1);
       if (m.hp <= 0) this.kill(m);
     }
 

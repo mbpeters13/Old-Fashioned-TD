@@ -114,7 +114,7 @@
       b.dataset.cost = d.cost;
       b.dataset.tower = t;
       b.title = describeTower(d) + (t === 'mage' ? '. First upgrade: Frost, Fire or Arcane' : '');
-      b.innerHTML = `<span class="key">${BUILD_KEYS[i].toUpperCase()}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost} gold</span>`;
+      b.innerHTML = `<span class="key">${BUILD_KEYS[i].toUpperCase()}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost} gold${d.attack ? ' · ' + TD.ATTACK_NAMES[d.attack] : ''}</span>`;
       b.onclick = () => startPlacing(t);
       $('build').appendChild(b);
     });
@@ -124,15 +124,20 @@
       const b = document.createElement('button');
       b.dataset.cost = d.cost;
       b.title = describeMonster(d);
-      b.innerHTML = `<span class="key">${SEND_KEYS[i]}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost}g · +${d.income}</span>`;
+      b.innerHTML = `<span class="key">${SEND_KEYS[i]}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost}g · +${d.income} · ${TD.ARMOR_NAMES[d.armor]}</span>`;
       b.onclick = () => doSend(m);
       $('send').appendChild(b);
     });
   }
 
+  // "150% Cloth, 50% Plate": only the entries that differ from normal damage.
+  function matchups(row, names) {
+    return Object.entries(row).filter(([, v]) => v !== 1).map(([k, v]) => `${Math.round(v * 100)}% ${names[k]}`).join(', ') || 'normal damage';
+  }
+
   function describeTower(d) {
     if (d.income) return `Adds +${d.income} income, and +${d.income} more with each upgrade. Does not attack`;
-    const bits = [`Range ${d.range}`];
+    const bits = [`${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
     if (d.rate) bits.push(`every ${d.rate}s`);
     bits.push(d.airOnly ? 'flying only' : d.air ? 'hits flying' : 'ground only');
@@ -148,7 +153,9 @@
 
   function describeMonster(d) {
     const bits = [`${d.hp} health`, `speed ${d.speed}`];
-    if (d.armor) bits.push(`armor ${d.armor}`);
+    const vs = {};
+    for (const [atk, row] of Object.entries(TD.DAMAGE_TABLE)) vs[atk] = row[d.armor];
+    bits.unshift(`${TD.ARMOR_NAMES[d.armor]} armor (${matchups(vs, TD.ATTACK_NAMES)})`);
     if (d.flying) bits.push('flying');
     if (d.regen) bits.push('regenerates');
     if (d.healAura) bits.push('heals nearby monsters');
