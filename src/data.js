@@ -9,7 +9,7 @@
 
   const RULES = {
     lives: 20,
-    startGold: 50,
+    startGold: 40,
     baseIncome: 5,
     incomeEvery: 10,     // seconds between income payments
     firstIncome: 3,      // the first payout comes early so the opening isn't a long wait
