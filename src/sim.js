@@ -7,7 +7,7 @@
 
   const COLS = SIDE_W / CELL;
   const ROWS = H / CELL;
-  const STAT_KEYS = ['sendGold', 'towerGold', 'built', 'kills', 'livesLost', 'incomeGold', 'bountyGold', 'peakIncome'];
+  const STAT_KEYS = ['sendGold', 'towerGold', 'built', 'kills', 'livesLost', 'incomeGold', 'bountyGold', 'peakIncome', 'mineGold'];
 
   // ---- geometry helpers -------------------------------------------------
   function segDist(px, py, ax, ay, bx, by) {
@@ -76,7 +76,7 @@
         index: i, gold: RULES.startGold, income: RULES.baseIncome,
         lives: RULES.lives, nextPath: 0, sent: 0, kills: 0,
         // End-of-match numbers.
-        stats: { sendGold: 0, towerGold: 0, built: 0, kills: 0, livesLost: 0, incomeGold: 0, bountyGold: 0, peakIncome: RULES.baseIncome },
+        stats: { sendGold: 0, towerGold: 0, built: 0, kills: 0, livesLost: 0, incomeGold: 0, bountyGold: 0, peakIncome: RULES.baseIncome, mineGold: 0 },
       }));
       this.towers = [];
       this.monsters = [];
@@ -117,7 +117,6 @@
         id: this.nextId++, side: player.index, type, col, row, level: 1, spent: def.cost, cooldown: 0, buff: 1,
         x: player.index * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
       };
-      if (def.income) { player.income += def.income; t.income = def.income; }
       this.towers.push(t);
       return { ok: true, tower: t };
     }
@@ -138,8 +137,6 @@
       t.spent += cost;
       t.level++;
       if (picking) t.school = school;
-      // Each Gold Mine upgrade adds its income again.
-      if (TOWERS[t.type].income) { player.income += TOWERS[t.type].income; t.income += TOWERS[t.type].income; }
       return { ok: true };
     }
 
@@ -147,7 +144,6 @@
       const i = this.towers.findIndex((x) => x.id === id && x.side === player.index);
       if (i < 0) return { ok: false, reason: 'No such tower' };
       player.gold += Math.floor(this.towers[i].spent * RULES.sellRefund);
-      if (this.towers[i].income) player.income -= this.towers[i].income;
       this.towers.splice(i, 1);
       return { ok: true };
     }
@@ -271,6 +267,19 @@
     }
 
     updateTowers(dt) {
+      // Gold Mines pay out once a second: 1, 2 or 5 gold by level.
+      for (const t of this.towers) {
+        const gps = TOWERS[t.type].goldPerSec;
+        if (!gps) continue;
+        t.mineTimer = (t.mineTimer || 0) + dt;
+        if (t.mineTimer < 1) continue;
+        t.mineTimer -= 1;
+        const amount = gps[t.level - 1];
+        const owner = this.players[t.side];
+        owner.gold += amount;
+        owner.stats.mineGold += amount;
+        this.effects.push({ kind: 'float', x: t.x, y: t.y - 18, text: '+' + amount, until: this.t + 0.8, born: this.t });
+      }
       // War Drum and War Banner buffs.
       for (const t of this.towers) { t.buff = 1; t.haste = 1; t.shred = 0; }
       for (const b of this.towers) {

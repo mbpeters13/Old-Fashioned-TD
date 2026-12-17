@@ -145,7 +145,7 @@
   }
 
   function describeTower(d) {
-    if (d.income) return `Adds +${d.income} income, and +${d.income} more with each upgrade. Does not attack`;
+    if (d.goldPerSec) return `Makes ${d.goldPerSec.map((g, i) => g + ' gold a second at level ' + (i + 1)).join(', ')}. Does not attack`;
     if (d.haste) return `Towers in range attack ${d.haste * 100}% faster, and their hits strip ${d.shred} flat armor for 3s. Range ${d.range}, +${d.rangePerLevel} per upgrade. Does not attack`;
     const bits = [`${TD.ATTACK_NAMES[d.attack]} attack (${matchups(TD.DAMAGE_TABLE[d.attack], TD.ARMOR_NAMES)})`, `Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
@@ -298,6 +298,7 @@
     ['Towers built', (p) => p.stats.built, null],
     ['Peak income', (p) => p.stats.peakIncome, true],
     ['Gold from income', (p) => p.stats.incomeGold, true],
+    ['Gold from mines', (p) => p.stats.mineGold, true],
     ['Gold from kills', (p) => p.stats.bountyGold, true],
     ['Monsters killed', (p) => p.stats.kills, true],
     ['Lives lost', (p) => p.stats.livesLost, false],
