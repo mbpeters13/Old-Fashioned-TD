@@ -24,28 +24,33 @@ let hostGame = null, friendGame = null, bytes = 0, snaps = 0;
 const errors = [];
 
 const serve = TD.Net.serveFriend(host, {
-  hostFaction: 'orcs',
-  onStart: (f, seed) => (hostGame = new TD.Game(f, seed)),
+  onStart: (seed) => (hostGame = new TD.Game(seed)),
 });
 const follow = TD.Net.followHost(friend, {
-  faction: 'undead',
-  onStart: (f, seed) => (friendGame = new TD.Game(f, seed)),
+  onStart: (seed) => (friendGame = new TD.Game(seed)),
   onSnap: (s) => { friendGame.loadSnapshot(s); snaps++; bytes += JSON.stringify(s).length; },
   onError: (r) => errors.push(r),
 });
 deliver();
 assert(hostGame && friendGame, 'both sides started');
-assert.deepStrictEqual(hostGame.players.map((p) => p.faction), ['orcs', 'undead']);
 
 // The friend builds a tower and sends monsters through the host.
 const spot = (() => { for (let r = 0; r < TD.ROWS; r++) for (let c = 0; c < TD.COLS; c++) if (hostGame.canBuildAt(1, c, r)) return { c, r }; })();
-follow.send({ type: 'build', tower: 'bone', col: spot.c, row: spot.r });
-follow.send({ type: 'send', monster: 'skeletons' });
-follow.send({ type: 'send', monster: 'lich' }); // too expensive: host should refuse
+follow.send({ type: 'build', tower: 'mage', col: spot.c, row: spot.r });
+follow.send({ type: 'send', monster: 'peasant' });
+follow.send({ type: 'build', tower: 'cannon', col: spot.c, row: spot.r }); // same spot: host should refuse
 deliver();
 assert.strictEqual(hostGame.towers.filter((t) => t.side === 1).length, 1, 'friend tower built on host');
 assert.strictEqual(hostGame.players[1].sent, 1, 'friend send counted');
-assert.deepStrictEqual(errors, ['Not enough gold'], 'friend told about refused order');
+assert.deepStrictEqual(errors, ['Can\'t build there'], 'friend told about refused order');
+// Mage needs a school on its first upgrade.
+hostGame.players[1].gold += 200;
+const mageId = hostGame.towers.find((t) => t.side === 1).id;
+follow.send({ type: 'upgrade', id: mageId });
+follow.send({ type: 'upgrade', id: mageId, school: 'frost' });
+deliver();
+assert.strictEqual(errors[1], 'Pick Frost, Fire or Arcane');
+assert.strictEqual(hostGame.towers.find((t) => t.id === mageId).school, 'frost');
 
 // Run two minutes of play with the host AI, snapshots at 20 a second.
 const hostAi = new TD.AI(hostGame, 0), friendAi = new TD.AI(hostGame, 1);

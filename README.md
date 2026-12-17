@@ -10,9 +10,8 @@ friend online.
 ## Play online with a friend
 
 1. Both open the game link: https://mbpeters13.github.io/Old-Fashioned-TD/
-2. Each of you picks a faction.
-3. One of you clicks **Host a game for a friend** and gets a five-letter room code.
-4. Send that code to your friend (text, Discord, anything). They type it in and click **Join**.
+2. One of you clicks **Host a game for a friend** and gets a five-letter room code.
+3. Send that code to your friend (text, Discord, anything). They type it in and click **Join**.
 
 The game starts as soon as your friend joins. The host's browser runs the game,
 so the host should keep the game tab in front. Pause is not available online.
@@ -28,22 +27,22 @@ once it is set up.
 
 | Key | Action |
 | --- | --- |
-| 1 to 4 | Pick a tower, then click your side to build (hold Shift to build several) |
-| Q W E R | Send monsters to your opponent |
+| Q W E R T Y | Pick a tower, then click your side to build (hold Shift to build several) |
+| 1 to 0 | Send a monster to your opponent |
 | Click a tower | Select it, then U to upgrade or S to sell |
 | Right-click or Esc | Cancel |
 | P | Pause |
 
 Hover a button to see a tower's or monster's stats.
 
-Test options in the address bar: `?faction=orcs` skips the start screen,
+Test options in the address bar: `?play=1` skips the start screen,
 `&demo=1` lets the computer play your side, `&skip=300` fast-forwards 300 seconds.
 
 ## Code
 
 | File | What it does |
 | --- | --- |
-| `src/data.js` | Rules, map paths, factions, towers and monsters. Tune numbers here. |
+| `src/data.js` | Rules, map paths, towers, Mage upgrades and monsters. Tune numbers here. |
 | `src/sim.js` | The game simulation. No drawing, so it can run on the host for online play. |
 | `src/ai.js` | The computer opponent. |
 | `src/render.js` | Draws the board with simple shapes. |

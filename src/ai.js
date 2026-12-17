@@ -2,7 +2,7 @@
 // online play exists. It only uses the same commands a player can.
 (function (TD) {
   'use strict';
-  const { CELL, TOWERS, MONSTERS, FACTIONS, PATH_INFO, BUILDABLE, COLS, ROWS } = TD;
+  const { CELL, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, PATH_INFO, BUILDABLE, COLS, ROWS } = TD;
 
   function distToPath(x, y, pathIndex) {
     let min = Infinity;
@@ -41,43 +41,42 @@
       this.p = index;
       this.aggression = aggression;
       this.nextThink = 1;
-      this.saving = 0;
     }
 
     update() {
       const g = this.game;
       if (g.t < this.nextThink) return;
-      this.nextThink = g.t + 1 + g.rng();
-      const me = g.players[this.p];
-      const fac = FACTIONS[me.faction];
+      this.nextThink = g.t + 0.8 + g.rng();
+      const me = g.players[this.p], them = g.players[1 - this.p];
       const mine = g.towers.filter((t) => t.side === this.p);
-      const wantTowers = Math.min(12, 3 + g.wave * 0.5);
-      const danger = me.lives < 10;
+      const incoming = g.monsters.filter((m) => m.side === this.p).length;
+      // More enemy income means more enemy sends, so more defense is needed.
+      const threat = them.income - TD.RULES.baseIncome;
+      const wantTowers = Math.min(16, 2 + threat / 3);
+      const needDefense = mine.length < wantTowers || incoming > mine.length * 2 || me.lives < 8;
 
-      // Send monsters when defense looks solid and gold is piling up.
-      // When saving up for a send, don't spend gold on towers.
-      if (!this.saving && !danger && mine.length >= wantTowers * 0.7 && g.rng() < this.aggression) {
-        this.saving = 80 + Math.floor(g.rng() * 3) * 100; // aim for a small, medium or big send
-      }
-      if (danger) this.saving = 0;
-      if (this.saving) {
-        if (me.gold < this.saving) return;
-        this.saving = 0;
-        const options = fac.sends.filter((s) => MONSTERS[s].cost <= me.gold);
-        const pick = options[Math.min(options.length - 1, Math.floor(g.rng() * options.length + 0.5))];
-        g.apply(this.p, { type: 'send', monster: pick });
+      if (!needDefense && g.rng() < this.aggression) {
+        // Send the priciest monster we can afford, sometimes a cheaper one.
+        const options = SEND_LIST.filter((s) => MONSTERS[s].cost <= me.gold);
+        if (options.length) {
+          const pick = g.rng() < 0.7 ? options[options.length - 1] : options[Math.floor(g.rng() * options.length)];
+          g.apply(this.p, { type: 'send', monster: pick });
+        }
         return;
       }
 
-      // Otherwise strengthen the defense: upgrade if we have many towers, else build.
-      if (mine.length >= 8 && g.rng() < 0.5) {
+      if (mine.length >= 6 && g.rng() < 0.4) {
         const up = mine.filter((t) => t.level < TD.RULES.maxLevel && g.upgradeCost(t) <= me.gold);
-        if (up.length) { g.apply(this.p, { type: 'upgrade', id: up[Math.floor(g.rng() * up.length)].id }); return; }
+        if (up.length) {
+          const t = up[Math.floor(g.rng() * up.length)];
+          const schools = Object.keys(MAGE_PATHS);
+          g.apply(this.p, { type: 'upgrade', id: t.id, school: schools[Math.floor(g.rng() * schools.length)] });
+          return;
+        }
       }
-      const types = fac.towers.filter((t) => TOWERS[t].cost <= me.gold);
+      const types = TOWER_LIST.filter((t) => TOWERS[t].cost <= me.gold);
       if (!types.length) return;
-      // Early on, favour the cheap tower; later, anything.
-      const type = mine.length < 3 ? fac.towers[0] : types[Math.floor(g.rng() * types.length)];
+      const type = mine.length < 2 ? 'archer' : types[Math.floor(g.rng() * types.length)];
       if (TOWERS[type].cost > me.gold) return;
       // Balance towers across the two paths.
       const onPath = [0, 0];

@@ -1,7 +1,7 @@
 // Draws the game on a canvas using simple shapes. Real art comes later.
 (function (TD) {
   'use strict';
-  const { SIDE_W, H, CELL, PATHS, TOWERS, MONSTERS, FACTIONS, BUILDABLE, COLS, ROWS } = TD;
+  const { SIDE_W, H, CELL, PATHS, TOWERS, MONSTERS, BUILDABLE, COLS, ROWS, towerDef } = TD;
 
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -50,21 +50,20 @@
         ctx.fillRect(ox + x - 12, H - 16, 24, 16);
       }
 
-      const p = game.players[side];
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      roundRect(ctx, ox + 8, 8, 196, 26, 6);
+      roundRect(ctx, ox + 8, 8, 110, 26, 6);
       ctx.fill();
-      ctx.fillStyle = FACTIONS[p.faction].color;
+      ctx.fillStyle = side === ui.me ? '#ffd54f' : '#e57373';
       ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText((side === ui.me ? 'You' : ui.opponentName) + ' · ' + FACTIONS[p.faction].name, ox + 16, 26);
+      ctx.fillText(side === ui.me ? 'You' : ui.opponentName, ox + 16, 26);
     }
     ctx.fillStyle = '#111';
     ctx.fillRect(SIDE_W - 2, 0, 4, H);
   }
 
   function drawTower(ctx, game, t, ui) {
-    const def = TOWERS[t.type];
+    const def = towerDef(t);
     const s = 30;
     if (def.buffAura || def.slowAura || def.poisonAura) {
       ctx.beginPath();
@@ -79,9 +78,9 @@
     ctx.strokeStyle = def.color;
     ctx.stroke();
     ctx.fillStyle = def.color;
-    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.font = def.letter.length > 1 ? 'bold 12px system-ui, sans-serif' : 'bold 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(def.letter, t.x, t.y + 5);
+    ctx.fillText(def.letter, t.x, t.y + 4);
     for (let i = 0; i < t.level; i++) {
       ctx.fillStyle = '#ffd54f';
       ctx.fillRect(t.x - 10 + i * 8, t.y + s / 2 - 6, 5, 3);

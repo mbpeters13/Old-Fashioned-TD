@@ -1,7 +1,9 @@
 // Wires the simulation to the screen, mouse and keyboard.
 (function (TD) {
   'use strict';
-  const { SIDE_W, H, CELL, TOWERS, MONSTERS, FACTIONS, RULES } = TD;
+  const { SIDE_W, H, CELL, TOWERS, MAGE_PATHS, MONSTERS, TOWER_LIST, SEND_LIST, RULES, towerDef } = TD;
+  const BUILD_KEYS = ['q', 'w', 'e', 'r', 't', 'y'];
+  const SEND_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
   const STEP = 1 / 30;
   const $ = (id) => document.getElementById(id);
 
@@ -9,7 +11,7 @@
   const ctx = canvas.getContext('2d');
   const ui = { me: 0, mode: 'solo', placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false, ended: false };
   let game = null, ai = null, demoAi = null, last = 0, acc = 0;
-  let chosenFaction = 'humans', room = null, session = null;
+  let room = null, session = null;
   const params = new URLSearchParams(location.search);
 
   // ---- start screen ----
@@ -19,15 +21,6 @@
     $('start').classList.remove('hidden');
     $('end').classList.add('hidden');
     lobby('');
-    const box = $('factions');
-    box.innerHTML = '';
-    for (const [id, f] of Object.entries(FACTIONS)) {
-      const b = document.createElement('button');
-      b.className = id === chosenFaction ? 'chosen' : '';
-      b.innerHTML = `<span class="name" style="color:${f.color}">${f.name}</span><span class="meta">${f.towers.map((t) => TOWERS[t].name).join(', ')}</span>`;
-      b.onclick = () => { chosenFaction = id; showStart(); };
-      box.appendChild(b);
-    }
   }
 
   function lobby(html, isError) {
@@ -43,8 +36,7 @@
 
   $('btn-solo').onclick = () => {
     closeRoom();
-    const names = Object.keys(FACTIONS);
-    beginMatch('solo', 0, [chosenFaction, names[Math.floor(Math.random() * names.length)]], Math.floor(Math.random() * 1e9));
+    beginMatch('solo', 0, Math.floor(Math.random() * 1e9));
   };
 
   $('btn-host').onclick = () => {
@@ -57,8 +49,7 @@
         if (session) { conn.close(); return; } // one friend per room
         lobby('Your friend joined. Starting…');
         session = TD.Net.serveFriend(conn, {
-          hostFaction: chosenFaction,
-          onStart: (factions, seed) => beginMatch('host', 0, factions, seed),
+          onStart: (seed) => beginMatch('host', 0, seed),
           onClose: friendLeft,
         });
       },
@@ -76,8 +67,7 @@
       onOpen: (conn) => {
         lobby('Connected. Starting…');
         session = TD.Net.followHost(conn, {
-          faction: chosenFaction,
-          onStart: (factions, seed) => beginMatch('guest', 1, factions, seed),
+          onStart: (seed) => beginMatch('guest', 1, seed),
           onSnap: (snap) => { if (game) game.loadSnapshot(snap); },
           onError: toast,
           onClose: friendLeft,
@@ -97,8 +87,8 @@
     $('end').classList.remove('hidden');
   }
 
-  function beginMatch(mode, me, factions, seed) {
-    game = new TD.Game(factions, seed);
+  function beginMatch(mode, me, seed) {
+    game = new TD.Game(seed);
     ai = mode === 'solo' ? new TD.AI(game, 1, 0.5) : null;
     // ?demo=1 lets the computer play your side too, to watch a match.
     demoAi = mode !== 'guest' && params.get('demo') ? new TD.AI(game, me, 0.5) : null;
@@ -117,36 +107,35 @@
 
   // ---- buttons ----
   function buildButtons() {
-    const fac = FACTIONS[game.players[ui.me].faction];
-    const keysB = ['1', '2', '3', '4'], keysS = ['Q', 'W', 'E', 'R'];
     $('build').innerHTML = '';
-    fac.towers.forEach((t, i) => {
+    TOWER_LIST.forEach((t, i) => {
       const d = TOWERS[t];
       const b = document.createElement('button');
       b.dataset.cost = d.cost;
       b.dataset.tower = t;
-      b.title = describeTower(d);
-      b.innerHTML = `<span class="key">${keysB[i]}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost} gold</span>`;
+      b.title = describeTower(d) + (t === 'mage' ? '. First upgrade: Frost, Fire or Arcane' : '');
+      b.innerHTML = `<span class="key">${BUILD_KEYS[i].toUpperCase()}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost} gold</span>`;
       b.onclick = () => startPlacing(t);
       $('build').appendChild(b);
     });
     $('send').innerHTML = '';
-    fac.sends.forEach((m, i) => {
+    SEND_LIST.forEach((m, i) => {
       const d = MONSTERS[m];
       const b = document.createElement('button');
       b.dataset.cost = d.cost;
       b.title = describeMonster(d);
-      b.innerHTML = `<span class="key">${keysS[i]}</span><span class="name" style="color:${d.color}">${d.name}${d.count > 1 ? ' ×' + d.count : ''}</span><span class="meta">${d.cost} gold · +${d.income} income</span>`;
+      b.innerHTML = `<span class="key">${SEND_KEYS[i]}</span><span class="name" style="color:${d.color}">${d.name}</span><span class="meta">${d.cost}g · +${d.income}</span>`;
       b.onclick = () => doSend(m);
       $('send').appendChild(b);
     });
   }
 
   function describeTower(d) {
+    if (d.income) return `Adds +${d.income} income, and +${d.income} more with each upgrade. Does not attack`;
     const bits = [`Range ${d.range}`];
     if (d.damage) bits.push(`Damage ${d.damage}`);
     if (d.rate) bits.push(`every ${d.rate}s`);
-    bits.push(d.air ? 'hits flying' : 'ground only');
+    bits.push(d.airOnly ? 'flying only' : d.air ? 'hits flying' : 'ground only');
     if (d.splash) bits.push('splash damage');
     if (d.chain) bits.push(`chains to ${d.chain} more`);
     if (d.slowAura) bits.push('slows monsters in range');
@@ -224,27 +213,32 @@
   // ---- keyboard ----
   window.addEventListener('keydown', (ev) => {
     if (!game) return;
-    const fac = FACTIONS[game.players[ui.me].faction];
+    if (ev.target && ev.target.tagName === 'INPUT') return;
     const k = ev.key.toLowerCase();
-    const bi = ['1', '2', '3', '4'].indexOf(k);
-    const si = ['q', 'w', 'e', 'r'].indexOf(k);
-    if (bi >= 0) startPlacing(fac.towers[bi]);
-    else if (si >= 0) doSend(fac.sends[si]);
+    const bi = BUILD_KEYS.indexOf(k);
+    const si = SEND_KEYS.indexOf(k);
+    if (bi >= 0 && TOWER_LIST[bi]) startPlacing(TOWER_LIST[bi]);
+    else if (si >= 0 && SEND_LIST[si]) doSend(SEND_LIST[si]);
     else if (k === 'escape') { ui.placing = null; ui.selected = null; }
-    else if (k === 'u' && ui.selected) act({ type: 'upgrade', id: ui.selected });
+    else if (k === 'u' && ui.selected) {
+      const t = game.towers.find((x) => x.id === ui.selected);
+      if (t && t.type === 'mage' && !t.school) toast('Pick Frost, Fire or Arcane below');
+      else act({ type: 'upgrade', id: ui.selected });
+    }
     else if (k === 's' && ui.selected) { act({ type: 'sell', id: ui.selected }); ui.selected = null; }
     else if (k === 'p' && ui.mode === 'solo') ui.paused = !ui.paused;
   });
 
   // ---- HUD ----
   function fmt(s) { s = Math.max(0, Math.ceil(s)); return s + 's'; }
+  function clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
   function updateHud() {
     const me = game.players[ui.me], them = game.players[1 - ui.me];
     const stats = (p) => `<span>Lives <b>${p.lives}</b></span><span>Gold <b>${Math.floor(p.gold)}</b></span><span>Income <b>${p.income}</b></span>`;
-    $('stats-me').innerHTML = `<span style="color:${FACTIONS[me.faction].color}">You</span>` + stats(me);
-    $('stats-them').innerHTML = stats(them) + `<span style="color:${FACTIONS[them.faction].color}">${ui.opponentName}</span>`;
-    $('clock').innerHTML = `Wave ${game.wave} · next wave in ${fmt(game.nextWaveAt - game.t)} · income in ${fmt(game.nextIncomeAt - game.t)}${ui.paused ? ' · <b>PAUSED (P)</b>' : ''}`;
+    $('stats-me').innerHTML = `<span style="color:#ffd54f">You</span>` + stats(me);
+    $('stats-them').innerHTML = stats(them) + `<span style="color:#e57373">${ui.opponentName}</span>`;
+    $('clock').innerHTML = `Time ${clock(game.t)} · income in ${fmt(game.nextIncomeAt - game.t)}${ui.paused ? ' · <b>PAUSED (P)</b>' : ''}`;
 
     for (const b of document.querySelectorAll('#build button, #send button')) {
       b.disabled = me.gold < Number(b.dataset.cost);
@@ -257,13 +251,21 @@
     if (body.dataset.key === key) return;
     body.dataset.key = key;
     if (!t) { body.className = 'hint'; body.textContent = 'Click one of your towers to upgrade or sell it.'; ui.selected = null; return; }
-    const d = TOWERS[t.type];
+    const d = towerDef(t);
     body.className = '';
     const canUp = t.level < RULES.maxLevel;
+    const cost = game.upgradeCost(t), poor = me.gold < cost ? 'disabled' : '';
+    const picking = t.type === 'mage' && !t.school;
+    let up = '<span class="hint">Max level</span>';
+    if (picking) {
+      up = Object.entries(MAGE_PATHS).map(([id, m]) => `<button data-school="${id}" title="${m.blurb}" ${poor}><span class="name" style="color:${m.color}">${m.name.replace(' Tower', '')}</span><span class="meta">${cost}g · ${m.blurb}</span></button>`).join('');
+    } else if (canUp) {
+      up = `<button id="btn-up" ${poor}>Upgrade (U) · ${cost}g</button>`;
+    }
     body.innerHTML = `<div><b style="color:${d.color}">${d.name}</b> · level ${t.level}</div><div class="hint">${describeTower(d)}</div>
-      <div class="row">${canUp ? `<button id="btn-up" ${me.gold < game.upgradeCost(t) ? 'disabled' : ''}>Upgrade (U) · ${game.upgradeCost(t)}g</button>` : '<span class="hint">Max level</span>'}
-      <button id="btn-sell">Sell (S) · ${Math.floor(t.spent * RULES.sellRefund)}g</button></div>`;
-    if (canUp) $('btn-up').onclick = () => act({ type: 'upgrade', id: t.id });
+      <div class="row">${up}<button id="btn-sell">Sell (S) · ${Math.floor(t.spent * RULES.sellRefund)}g</button></div>`;
+    if (picking) for (const b of body.querySelectorAll('[data-school]')) b.onclick = () => act({ type: 'upgrade', id: t.id, school: b.dataset.school });
+    else if (canUp) $('btn-up').onclick = () => act({ type: 'upgrade', id: t.id });
     $('btn-sell').onclick = () => { act({ type: 'sell', id: t.id }); ui.selected = null; };
   }
 
@@ -272,7 +274,7 @@
     const w = game.winner;
     $('end-title').textContent = w === 'draw' ? 'Draw!' : w === ui.me ? 'Victory!' : 'Defeat';
     const mins = Math.floor(game.t / 60), secs = Math.floor(game.t % 60);
-    $('end-text').textContent = `The match lasted ${mins}m ${secs}s and reached wave ${game.wave}. You sent monsters ${game.players[ui.me].sent} times.`;
+    $('end-text').textContent = `The match lasted ${mins}m ${secs}s. You sent monsters ${game.players[ui.me].sent} times.`;
     $('end').classList.remove('hidden');
   }
   $('again').onclick = showStart;
@@ -302,6 +304,6 @@
   }
 
   showStart();
-  if (FACTIONS[params.get('faction')]) { chosenFaction = params.get('faction'); $('btn-solo').onclick(); }
+  if (params.get('play')) $('btn-solo').onclick();
   requestAnimationFrame(frame);
 })(globalThis.TD = globalThis.TD || {});

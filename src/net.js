@@ -4,8 +4,8 @@
 // The host's browser runs the real game. The friend's browser sends orders
 // ("build here", "send a Troll") and draws the snapshots the host sends back.
 //
-// Messages, host to friend:  start { factions, seed } · snap { s } · err { reason }
-// Messages, friend to host:  hello { faction } · cmd { cmd }
+// Messages, host to friend:  start { seed } · snap { s } · err { reason }
+// Messages, friend to host:  hello · cmd { cmd }
 (function (TD) {
   'use strict';
 
@@ -73,15 +73,14 @@
   // ---- protocol (works with any connection that has on('data'), on('close') and send) ----
 
   // Host side: wait for the friend's hello, start the game, then relay orders and snapshots.
-  function serveFriend(conn, { hostFaction, onStart, onClose, onCommandResult }) {
+  function serveFriend(conn, { onStart, onClose, onCommandResult }) {
     let game = null, lastSnap = -Infinity, friend = 1;
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'hello' && !game) {
-        const factions = [hostFaction, TD.FACTIONS[msg.faction] ? msg.faction : 'humans'];
         const seed = Math.floor(Math.random() * 1e9);
-        conn.send({ type: 'start', factions, seed });
-        game = onStart(factions, seed);
+        conn.send({ type: 'start', seed });
+        game = onStart(seed);
       } else if (msg.type === 'cmd' && game) {
         const r = game.apply(friend, msg.cmd || {});
         if (!r.ok) conn.send({ type: 'err', reason: r.reason });
@@ -102,15 +101,15 @@
   }
 
   // Friend side: say hello, then follow the host's snapshots.
-  function followHost(conn, { faction, onStart, onSnap, onError, onClose }) {
+  function followHost(conn, { onStart, onSnap, onError, onClose }) {
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'start') onStart(msg.factions, msg.seed);
+      if (msg.type === 'start') onStart(msg.seed);
       else if (msg.type === 'snap') onSnap(msg.s);
       else if (msg.type === 'err') onError(msg.reason);
     });
     conn.on('close', () => onClose && onClose());
-    conn.send({ type: 'hello', faction });
+    conn.send({ type: 'hello' });
     return { send(cmd) { conn.send({ type: 'cmd', cmd }); } };
   }
 

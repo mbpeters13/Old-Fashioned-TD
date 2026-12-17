@@ -3,7 +3,7 @@
 // Player 0 defends the left side, player 1 the right side.
 (function (TD) {
   'use strict';
-  const { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MONSTERS, FACTIONS } = TD;
+  const { SIDE_W, H, CELL, RULES, PATHS, TOWERS, MAGE_PATHS, MONSTERS, towerDef } = TD;
 
   const COLS = SIDE_W / CELL;
   const ROWS = H / CELL;
@@ -67,20 +67,18 @@
 
   // ---- the game ---------------------------------------------------------
   class Game {
-    constructor(factions, seed = 1) {
+    constructor(seed = 1) {
       this.t = 0;
       this.rng = mulberry32(seed);
       this.nextId = 1;
-      this.players = factions.map((f, i) => ({
-        index: i, faction: f, gold: RULES.startGold, income: RULES.baseIncome,
+      this.players = [0, 1].map((i) => ({
+        index: i, gold: RULES.startGold, income: RULES.baseIncome,
         lives: RULES.lives, nextPath: 0, sent: 0, kills: 0,
       }));
       this.towers = [];
       this.monsters = [];
       this.effects = [];
       this.queue = [];
-      this.wave = 0;
-      this.nextWaveAt = RULES.firstWaveAt;
       this.nextIncomeAt = RULES.incomeEvery;
       this.winner = null; // 0, 1 or 'draw'
       this.log = [];
@@ -91,7 +89,7 @@
       if (this.winner !== null) return { ok: false, reason: 'Game over' };
       const player = this.players[p];
       if (cmd.type === 'build') return this.build(player, cmd.tower, cmd.col, cmd.row);
-      if (cmd.type === 'upgrade') return this.upgrade(player, cmd.id);
+      if (cmd.type === 'upgrade') return this.upgrade(player, cmd.id, cmd.school);
       if (cmd.type === 'sell') return this.sell(player, cmd.id);
       if (cmd.type === 'send') return this.send(player, cmd.monster);
       return { ok: false, reason: 'Unknown command' };
@@ -104,8 +102,8 @@
     }
 
     build(player, type, col, row) {
-      if (!FACTIONS[player.faction].towers.includes(type)) return { ok: false, reason: 'Not your faction\'s tower' };
       const def = TOWERS[type];
+      if (!def) return { ok: false, reason: 'Unknown tower' };
       if (!this.canBuildAt(player.index, col, row)) return { ok: false, reason: 'Can\'t build there' };
       if (player.gold < def.cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= def.cost;
@@ -113,21 +111,28 @@
         id: this.nextId++, side: player.index, type, col, row, level: 1, spent: def.cost, cooldown: 0, buff: 1,
         x: player.index * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
       };
+      if (def.income) { player.income += def.income; t.income = def.income; }
       this.towers.push(t);
       return { ok: true, tower: t };
     }
 
     upgradeCost(t) { return Math.round(TOWERS[t.type].cost * RULES.upgradeCostFactor * t.level); }
 
-    upgrade(player, id) {
+    upgrade(player, id, school) {
       const t = this.towers.find((x) => x.id === id && x.side === player.index);
       if (!t) return { ok: false, reason: 'No such tower' };
       if (t.level >= RULES.maxLevel) return { ok: false, reason: 'Already max level' };
+      // The Mage Tower's first upgrade picks Frost, Fire or Arcane.
+      const picking = t.type === 'mage' && !t.school;
+      if (picking && !MAGE_PATHS[school]) return { ok: false, reason: 'Pick Frost, Fire or Arcane' };
       const cost = this.upgradeCost(t);
       if (player.gold < cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= cost;
       t.spent += cost;
       t.level++;
+      if (picking) t.school = school;
+      // Each Gold Mine upgrade adds its income again.
+      if (TOWERS[t.type].income) { player.income += TOWERS[t.type].income; t.income += TOWERS[t.type].income; }
       return { ok: true };
     }
 
@@ -135,29 +140,28 @@
       const i = this.towers.findIndex((x) => x.id === id && x.side === player.index);
       if (i < 0) return { ok: false, reason: 'No such tower' };
       player.gold += Math.floor(this.towers[i].spent * RULES.sellRefund);
+      if (this.towers[i].income) player.income -= this.towers[i].income;
       this.towers.splice(i, 1);
       return { ok: true };
     }
 
     send(player, type) {
-      if (!FACTIONS[player.faction].sends.includes(type)) return { ok: false, reason: 'Not your faction\'s monster' };
       const def = MONSTERS[type];
+      if (!def) return { ok: false, reason: 'Unknown monster' };
       if (player.gold < def.cost) return { ok: false, reason: 'Not enough gold' };
       player.gold -= def.cost;
       player.income += def.income;
       player.sent++;
-      const side = 1 - player.index;
-      if (def.count === 1) {
-        // A single monster uses one path, alternating each send.
-        this.enqueue(side, player.nextPath, type, player.index, 0);
-        player.nextPath ^= 1;
-      } else {
-        // A group is split evenly across both paths.
-        for (let i = 0; i < def.count; i++) {
-          this.enqueue(side, i % 2, type, player.index, Math.floor(i / 2) * RULES.sendSpacing);
-        }
-      }
+      // One monster per send, alternating between the two paths.
+      this.enqueue(1 - player.index, player.nextPath, type, player.index, 0, this.overtimeScale());
+      player.nextPath ^= 1;
       return { ok: true };
+    }
+
+    // Overtime: monsters sent late in a match have more health, so matches end.
+    overtimeScale() {
+      const over = (this.t - RULES.overtimeAt) / 60;
+      return over > 0 ? Math.pow(RULES.overtimeGrowth, over) : 1;
     }
 
     enqueue(side, path, type, owner, delay, hpScale = 1) {
@@ -172,16 +176,6 @@
       if (this.t >= this.nextIncomeAt) {
         this.nextIncomeAt += RULES.incomeEvery;
         for (const p of this.players) p.gold += p.income;
-      }
-      if (this.t >= this.nextWaveAt) {
-        this.nextWaveAt += RULES.waveEvery;
-        this.wave++;
-        const scale = Math.pow(RULES.waveGrowth, this.wave - 1);
-        for (let side = 0; side < 2; side++) {
-          for (let i = 0; i < RULES.waveSize; i++) {
-            this.enqueue(side, i % 2, 'neutral', null, Math.floor(i / 2) * 0.8, scale);
-          }
-        }
       }
 
       // Spawn queued monsters whose time has come.
@@ -256,6 +250,7 @@
     targetable(m, def) {
       if (m.invisible || m.hp <= 0) return false;
       if (MONSTERS[m.type].flying && !def.air) return false;
+      if (def.airOnly && !MONSTERS[m.type].flying) return false;
       return true;
     }
 
@@ -263,14 +258,14 @@
       // War Drum buffs.
       for (const t of this.towers) t.buff = 1;
       for (const d of this.towers) {
-        const dd = TOWERS[d.type];
+        const dd = towerDef(d);
         if (!dd.buffAura) continue;
         const r = this.range(d);
         for (const t of this.towers) if (t !== d && t.side === d.side && Math.hypot(t.x - d.x, t.y - d.y) <= r) t.buff += dd.buffAura * (1 + 0.5 * (d.level - 1));
       }
 
       for (const t of this.towers) {
-        const def = TOWERS[t.type];
+        const def = towerDef(t);
         const r = this.range(t);
         const lvl = Math.pow(RULES.upgradeDamage, t.level - 1);
 
@@ -340,15 +335,15 @@
       }
     }
 
-    range(t) { return TOWERS[t.type].range * Math.pow(RULES.upgradeRange, t.level - 1); }
+    range(t) { return towerDef(t).range * Math.pow(RULES.upgradeRange, t.level - 1); }
 
     // ---- online play: the host sends snapshots, the friend draws them ----
     snapshot() {
       const r = (v) => Math.round(v);
       return {
-        t: Math.round(this.t * 100) / 100, wave: this.wave, nextWaveAt: this.nextWaveAt, nextIncomeAt: this.nextIncomeAt, winner: this.winner,
-        players: this.players.map((p) => [p.faction, r(p.gold), p.income, p.lives, p.sent]),
-        towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent]),
+        t: Math.round(this.t * 100) / 100, nextIncomeAt: this.nextIncomeAt, winner: this.winner,
+        players: this.players.map((p) => [r(p.gold), p.income, p.lives, p.sent]),
+        towers: this.towers.map((t) => [t.id, t.side, t.type, t.col, t.row, t.level, t.spent, t.school || '']),
         monsters: this.monsters.map((m) => [m.id, m.type, m.side, r(m.x), r(m.y), r(m.hp), m.maxHp,
           (m.slowUntil > this.t ? 1 : 0) | (m.stunUntil > this.t ? 2 : 0) | (m.invisible ? 4 : 0)]),
         effects: this.effects.map((e) => {
@@ -360,10 +355,10 @@
     }
 
     loadSnapshot(s) {
-      this.t = s.t; this.wave = s.wave; this.nextWaveAt = s.nextWaveAt; this.nextIncomeAt = s.nextIncomeAt; this.winner = s.winner;
-      s.players.forEach(([faction, gold, income, lives, sent], i) => Object.assign(this.players[i], { faction, gold, income, lives, sent }));
-      this.towers = s.towers.map(([id, side, type, col, row, level, spent]) => ({
-        id, side, type, col, row, level, spent, cooldown: 0, buff: 1,
+      this.t = s.t; this.nextIncomeAt = s.nextIncomeAt; this.winner = s.winner;
+      s.players.forEach(([gold, income, lives, sent], i) => Object.assign(this.players[i], { gold, income, lives, sent }));
+      this.towers = s.towers.map(([id, side, type, col, row, level, spent, school]) => ({
+        id, side, type, col, row, level, spent, school: school || undefined, cooldown: 0, buff: 1,
         x: side * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
       }));
       // Keep existing monsters so they can glide smoothly between snapshots.

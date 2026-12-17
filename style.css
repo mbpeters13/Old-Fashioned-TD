@@ -11,10 +11,10 @@ body { display: flex; flex-direction: column; }
 main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 6px; }
 canvas { max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; background: #000; border: 2px solid #3d3223; border-radius: 4px; cursor: crosshair; }
 
-#panel { display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 12px; padding: 8px 14px 12px; background: #221d15; border-top: 2px solid #3d3223; }
+#panel { display: grid; grid-template-columns: 0.8fr 1.4fr 1fr; gap: 12px; padding: 8px 14px 12px; background: #221d15; border-top: 2px solid #3d3223; }
 #panel h2 { font-size: 13px; margin: 0 0 6px; color: #c9b58f; text-transform: uppercase; letter-spacing: 0.04em; }
 #panel h2 small { text-transform: none; color: #8b7e66; font-weight: normal; letter-spacing: 0; }
-.buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 
 button { font: inherit; color: #eee; background: #3a3022; border: 1px solid #5c4a33; border-radius: 6px; padding: 6px 8px; cursor: pointer; text-align: left; }
 button:hover:not(:disabled) { background: #4a3d2b; }
@@ -47,3 +47,5 @@ button .key { float: right; font-size: 11px; color: #8b7e66; }
 #lobby { min-height: 1.4em; }
 #lobby b.code { font-size: 26px; color: #ffd54f; letter-spacing: 0.15em; display: block; margin: 6px 0; }
 #lobby.error { color: #ef9a9a; }
+
+#selected-body .row { flex-wrap: wrap; }
