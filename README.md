@@ -20,6 +20,11 @@ When a match ends, both players see a stats table (sends, gold spent, income,
 kills, lives lost). Press **Rematch** to play again: online, the new match
 starts once both players have pressed it.
 
+Your name, gems, rank, achievements, tower skins and head-to-head records are
+saved in your browser (Achievements, Tower skins and Records buttons on the
+start screen). Achievements pay gems by difficulty; gems raise your rank and
+buy tower skins, which only change how towers look.
+
 At 15:00 the monsters become **Enraged**: from then on every monster moves 25%
 faster and has 10% more health. It happens once and does not stack.
 
@@ -54,6 +59,7 @@ Test options in the address bar: `?play=1` skips the start screen,
 | `src/ai.js` | The computer opponent. |
 | `src/art.js` | All the artwork, drawn in code (no image files). |
 | `src/render.js` | Draws the board, towers, monsters and effects. |
+| `src/profile.js` | Profile saved in the browser: achievements, gems, ranks, skins, records. |
 | `src/net.js` | Online play: room codes, orders from the friend, snapshots from the host. |
 | `src/main.js` | Screens, buttons, mouse and keyboard. |
 | `lib/peerjs.min.js` | PeerJS 1.5.5 (MIT license), for browser-to-browser connections. |

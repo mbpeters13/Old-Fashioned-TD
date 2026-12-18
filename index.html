@@ -38,6 +38,15 @@
     <div class="card">
       <h1>Old Fashioned TD</h1>
       <p>Defend your two paths. Spend gold on towers, or send monsters at your opponent to raise your income. First to lose all 20 lives loses.</p>
+      <div class="profile-bar">
+        <label>Your name <input id="name" maxlength="16" autocomplete="off"></label>
+        <span id="rank-badge"></span>
+        <span class="profile-buttons">
+          <button id="btn-achievements">Achievements</button>
+          <button id="btn-skins">Tower skins</button>
+          <button id="btn-records">Records</button>
+        </span>
+      </div>
       <h3>Choose your opponent</h3>
       <div class="modes">
         <button id="btn-solo">Play the computer</button>
@@ -52,12 +61,21 @@
     <div class="card">
       <h1 id="end-title"></h1>
       <p id="end-text"></p>
+      <div id="end-rewards"></div>
       <table id="end-stats" class="stats"></table>
       <p id="end-status" class="hint"></p>
       <div class="end-buttons">
         <button id="rematch">Rematch</button>
         <button id="menu">Main menu</button>
       </div>
+    </div>
+  </div>
+
+  <div id="profile-panel" class="overlay hidden">
+    <div class="card wide">
+      <h1 id="pp-title"></h1>
+      <div id="pp-body"></div>
+      <div class="end-buttons"><button id="pp-close">Close</button></div>
     </div>
   </div>
 
@@ -68,6 +86,7 @@
   <script src="src/art.js"></script>
   <script src="src/render.js"></script>
   <script src="src/net.js"></script>
+  <script src="src/profile.js"></script>
   <script src="src/main.js"></script>
 </body>
 </html>

@@ -10,7 +10,10 @@
   const canvas = $('board');
   const ctx = canvas.getContext('2d');
   const ui = { me: 0, mode: 'solo', placing: null, hover: null, selected: null, opponentName: 'Computer', paused: false, ended: false,
-    rematch: { mine: false, theirs: false, gone: false } };
+    rematch: { mine: false, theirs: false, gone: false },
+    opponent: null, skins: [null, null], finished: null };
+  const P = TD.Profile;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let game = null, ai = null, demoAi = null, last = 0, acc = 0;
   let room = null, session = null;
   const params = new URLSearchParams(location.search);
@@ -22,7 +25,70 @@
     $('start').classList.remove('hidden');
     $('end').classList.add('hidden');
     lobby('');
+    showProfileBar();
   }
+
+  // ---- profile: name, rank, gems, achievements, skins, records ----
+  function showProfileBar() {
+    const p = P.get(), r = P.rankFor(p.gemsEarned), next = P.nextRank(p.gemsEarned);
+    $('name').value = p.name;
+    $('rank-badge').innerHTML = `<span class="rank" style="color:${r.color}">${r.name}</span> · <span class="gems">💎 ${p.gems}</span>` +
+      (next ? ` <span class="hint">(${next.gems - p.gemsEarned} more to ${next.name})</span>` : '');
+  }
+  $('name').addEventListener('change', () => { P.setName($('name').value); showProfileBar(); });
+
+  function openPanel(title, html) {
+    $('pp-title').textContent = title;
+    $('pp-body').innerHTML = html;
+    $('profile-panel').classList.remove('hidden');
+  }
+  $('pp-close').onclick = () => { $('profile-panel').classList.add('hidden'); showProfileBar(); };
+
+  $('btn-achievements').onclick = () => {
+    const p = P.get();
+    const got = P.ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length;
+    openPanel('Achievements', `<p class="hint">${got} of ${P.ACHIEVEMENTS.length} earned. Each one pays gems once. Every match also pays ${P.MATCH_GEMS.win} gems for a win, ${P.MATCH_GEMS.loss} for a loss.</p>` +
+      P.ACHIEVEMENTS.map((a) => {
+        const t = P.TIERS[a.tier], when = p.achievements[a.id];
+        return `<div class="ach${when ? '' : ' locked'}"><span class="tier" style="color:${t.color}">${t.name}</span>
+          <span class="what"><b>${a.name}</b>${a.text}</span><span class="gems">💎 ${t.gems}</span>${when ? `<span class="got">✓ ${when}</span>` : ''}</div>`;
+      }).join(''));
+  };
+
+  function showSkins() {
+    const p = P.get();
+    openPanel('Tower skins', `<p class="hint">Skins change how your towers look to both players. They never change how towers fight. You have <span class="gems">💎 ${p.gems}</span>.</p><div class="skins">` +
+      P.SKINS.map((s) => {
+        const owned = p.owned.includes(s.id), on = p.skin === s.id;
+        const label = on ? 'In use' : owned ? 'Use' : `Buy · 💎 ${s.cost}`;
+        return `<div class="skin${on ? ' on' : ''}"><canvas width="96" height="96" data-skin="${s.id}"></canvas><b>${s.name}</b><br>
+          <button data-buy="${s.id}" ${on || (!owned && p.gems < s.cost) ? 'disabled' : ''}>${label}</button></div>`;
+      }).join('') + '</div>');
+    const demo = new TD.Game(1);
+    for (const c of $('pp-body').querySelectorAll('canvas')) {
+      TD.drawTinted(c.getContext('2d'), P.skin(c.dataset.skin).tint, 96, 96, (g) =>
+        [['archer', 26, 44], ['mage', 70, 44], ['cannon', 48, 80]].forEach(([type, x, y], i) =>
+          TD.Art.tower(g, demo, { id: i, side: 0, type, x, y, level: 3 }, TD.towerDef({ type }))));
+    }
+    for (const b of $('pp-body').querySelectorAll('[data-buy]')) b.onclick = () => {
+      const r = P.buySkin(b.dataset.buy);
+      if (!r.ok) toast(r.reason);
+      showSkins();
+    };
+  }
+  $('btn-skins').onclick = showSkins;
+
+  $('btn-records').onclick = () => {
+    const p = P.get(), b = p.bests;
+    const rows = Object.values(p.record).map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num">${r.d}</td></tr>`).join('');
+    const mmss = (s) => `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s`;
+    openPanel('Records', `<h3>Head to head</h3>` + (rows ? `<table class="stats"><tr><th>Opponent</th><th>Wins</th><th>Losses</th><th>Draws</th></tr>${rows}</table>` : '<p class="hint">No matches yet.</p>') +
+      `<h3>Personal bests</h3><table class="stats">
+        <tr><td>Fastest win</td><td class="num">${b.fastestWin !== undefined ? mmss(b.fastestWin) : '–'}</td></tr>
+        <tr><td>Most monsters sent</td><td class="num">${b.mostSent ?? '–'}</td></tr>
+        <tr><td>Highest income</td><td class="num">${b.peakIncome ?? '–'}</td></tr>
+        <tr><td>Most kills</td><td class="num">${b.mostKills ?? '–'}</td></tr></table>`);
+  };
 
   function lobby(html, isError) {
     $('lobby').innerHTML = html;
@@ -50,7 +116,8 @@
         if (session) { conn.close(); return; } // one friend per room
         lobby('Your friend joined. Starting…');
         session = TD.Net.serveFriend(conn, {
-          onStart: (seed) => beginMatch('host', 0, seed),
+          me: P.publicInfo(),
+          onStart: (seed, them) => beginMatch('host', 0, seed, them),
           onClose: friendLeft,
           onRematchAsked: theyWantRematch,
         });
@@ -69,7 +136,8 @@
       onOpen: (conn) => {
         lobby('Connected. Starting…');
         session = TD.Net.followHost(conn, {
-          onStart: (seed) => beginMatch('guest', 1, seed),
+          me: P.publicInfo(),
+          onStart: (seed, them) => beginMatch('guest', 1, seed, them),
           onSnap: (snap) => { if (game) game.loadSnapshot(snap); },
           onError: toast,
           onClose: friendLeft,
@@ -90,21 +158,27 @@
       $('end-title').textContent = 'Disconnected';
       $('end-text').textContent = 'The connection to your friend was lost.';
       $('end-stats').innerHTML = '';
+      $('end-rewards').innerHTML = '';
       $('end').classList.remove('hidden');
     }
     updateRematch();
   }
 
-  function beginMatch(mode, me, seed) {
+  function beginMatch(mode, me, seed, them) {
     game = new TD.Game(seed);
     ai = mode === 'solo' ? new TD.AI(game, 1, 0.5) : null;
     // ?demo=1 lets the computer play your side too, to watch a match.
     demoAi = mode !== 'guest' && params.get('demo') ? new TD.AI(game, me, 0.5) : null;
     Object.assign(ui, { me, mode, placing: null, hover: null, selected: null, paused: false, ended: false,
-      opponentName: mode === 'solo' ? 'Computer' : 'Friend',
+      opponentName: mode === 'solo' ? 'Computer' : (them && them.name) || 'Friend',
+      opponent: mode === 'solo' ? { key: 'computer', name: 'Computer', rank: '' } : { key: 'friend:' + ((them && them.id) || 'unknown'), name: (them && them.name) || 'Friend', rank: (them && them.rank) || '' },
+      finished: null,
       rematch: { mine: false, theirs: false, gone: false } });
+    ui.skins[me] = P.skin(P.get().skin).tint;
+    ui.skins[1 - me] = mode === 'solo' ? null : P.skin(them && them.skin).tint;
     $('start').classList.add('hidden');
     $('end').classList.add('hidden');
+    $('profile-panel').classList.add('hidden');
     buildButtons();
     // ?skip=120 fast-forwards the match, for testing.
     const skip = mode === 'solo' ? Number(params.get('skip') || 0) : 0;
@@ -254,8 +328,9 @@
   function updateHud() {
     const me = game.players[ui.me], them = game.players[1 - ui.me];
     const stats = (p) => `<span>Lives <b>${p.lives}</b></span><span>Gold <b>${Math.floor(p.gold)}</b></span><span>Income <b>${p.income}</b></span>`;
-    $('stats-me').innerHTML = `<span style="color:#ffd54f">You</span>` + stats(me);
-    $('stats-them').innerHTML = stats(them) + `<span style="color:#e57373">${ui.opponentName}</span>`;
+    const myRank = P.rankFor(P.get().gemsEarned).name;
+    $('stats-me').innerHTML = `<span style="color:#ffd54f">${esc(P.get().name)} <small class="hint">${myRank}</small></span>` + stats(me);
+    $('stats-them').innerHTML = stats(them) + `<span style="color:#e57373">${esc(ui.opponentName)}${ui.opponent && ui.opponent.rank ? ` <small class="hint">${esc(ui.opponent.rank)}</small>` : ''}</span>`;
     const left = RULES.enrageAt - game.t;
     const rage = left <= 0 ? ' · <b class="rage">ENRAGED</b>' : left <= 120 ? ` · <span class="rage">enraged in ${clock(left)}</span>` : '';
     $('clock').innerHTML = `Time ${clock(game.t)} · income in ${fmt(game.nextIncomeAt - game.t)}${rage}${ui.paused ? ' · <b>PAUSED (P)</b>' : ''}`;
@@ -314,9 +389,16 @@
     $('end-title').textContent = w === 'draw' ? 'Draw!' : w === ui.me ? 'Victory!' : 'Defeat';
     const mins = Math.floor(game.t / 60), secs = Math.floor(game.t % 60);
     $('end-text').textContent = `The match lasted ${mins}m ${secs}s.`;
+    // Record the result once, and show gems, achievements and the head-to-head record.
+    if (!ui.finished && !params.get('demo')) ui.finished = P.finishMatch({ game, me: ui.me, opponent: ui.opponent, online: ui.mode !== 'solo' });
+    const f = ui.finished;
+    $('end-rewards').innerHTML = !f ? '' :
+      `<p class="record">Your record vs ${esc(ui.opponent.name)}: <b>${f.record.w}</b> ${f.record.w === 1 ? 'win' : 'wins'}, <b>${f.record.l}</b> ${f.record.l === 1 ? 'loss' : 'losses'}${f.record.d ? `, ${f.record.d} ${f.record.d === 1 ? 'draw' : 'draws'}` : ''}</p>` +
+      `<p><span class="gems">+${f.gems} 💎</span>${f.rankUp ? ` · <span class="new">New rank: ${f.rankUp.name}!</span>` : ''}${f.newBests.length ? ` · <span class="new">New best: ${f.newBests.join(', ')}</span>` : ''}</p>` +
+      f.earned.map((a) => `<div class="ach"><span class="tier" style="color:${P.TIERS[a.tier].color}">${P.TIERS[a.tier].name}</span><span class="what"><b class="new">${a.name}</b>${a.text}</span><span class="gems">💎 ${P.TIERS[a.tier].gems}</span></div>`).join('');
     const me = game.players[ui.me], them = game.players[1 - ui.me];
     const cell = (v, o, more) => `<td class="num${more !== null && v !== o && (v > o) === more ? ' best' : ''}">${Math.round(v).toLocaleString()}</td>`;
-    $('end-stats').innerHTML = `<tr><th></th><th>You</th><th>${ui.opponentName}</th></tr>` +
+    $('end-stats').innerHTML = `<tr><th></th><th>You</th><th>${esc(ui.opponentName)}</th></tr>` +
       STAT_ROWS.map(([label, get, more]) => {
         const a = get(me), b = get(them);
         return `<tr><td>${label}</td>${cell(a, b, more)}${cell(b, a, more)}</tr>`;

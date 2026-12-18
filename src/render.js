@@ -48,7 +48,8 @@
       ctx.fillStyle = def.color + '14';
       ctx.fill();
     }
-    TD.Art.tower(ctx, game, t, def);
+    // Towers with a skin are drawn on their side's layer, tinted later.
+    TD.Art.tower((ui.layers && ui.layers[t.side]) || ctx, game, t, def);
     if (ui.selected === t.id) {
       ctx.beginPath();
       ctx.arc(t.x, t.y, game.range(t), 0, Math.PI * 2);
@@ -140,13 +141,42 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.globalAlpha = 0.65;
-    TD.Art.tower(ctx, game, { id: 0, side: ui.me, type: ui.placing, x, y, level: 1 }, def);
+    TD.drawTinted(ctx, ui.skins && ui.skins[ui.me], x + 40, y + 40, (g) => TD.Art.tower(g, game, { id: 0, side: ui.me, type: ui.placing, x, y, level: 1 }, def));
     ctx.globalAlpha = 1;
   }
 
+  // Tower skins: draw into a spare canvas, wash a colour over just the drawn
+  // pixels, then copy it across. Much faster than a CSS filter per tower.
+  let spare = null;
+  function layer(w, h) {
+    if (!spare) spare = document.createElement('canvas');
+    if (spare.width < w || spare.height < h) { spare.width = Math.max(spare.width, w); spare.height = Math.max(spare.height, h); }
+    return spare;
+  }
+  TD.drawTinted = function (ctx, tint, w, h, draw) {
+    if (!tint || typeof document === 'undefined') { draw(ctx); return; }
+    const c = layer(w, h), g = c.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    draw(g);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = tint;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+    ctx.drawImage(c, 0, 0, w, h, 0, 0, w, h);
+  };
+
   TD.draw = function (ctx, game, ui) {
     drawBoard(ctx, game, ui);
-    for (const t of game.towers.slice().sort((a, b) => a.y - b.y)) drawTower(ctx, game, t, ui);
+    const towers = game.towers.slice().sort((a, b) => a.y - b.y);
+    for (const side of [0, 1]) {
+      const mine = towers.filter((t) => t.side === side);
+      TD.drawTinted(ctx, ui.skins && ui.skins[side], SIDE_W * 2, H, (g) => {
+        ui.layers = [null, null];
+        ui.layers[side] = g === ctx ? null : g;
+        for (const t of mine) drawTower(ctx, game, t, ui);
+        ui.layers = null;
+      });
+    }
     const ground = game.monsters.filter((m) => !MONSTERS[m.type].flying).sort((a, b) => a.y - b.y);
     for (const m of ground) drawMonster(ctx, game, m);
     for (const m of game.monsters) if (MONSTERS[m.type].flying) drawMonster(ctx, game, m);

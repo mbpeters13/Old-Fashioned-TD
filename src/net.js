@@ -4,8 +4,9 @@
 // The host's browser runs the real game. The friend's browser sends orders
 // ("build here", "send a Troll") and draws the snapshots the host sends back.
 //
-// Messages, host to friend:  start { seed } · snap { s } · err { reason } · rematch
-// Messages, friend to host:  hello · cmd { cmd } · rematch
+// Each side also sends 'me' (name, rank, skin) in hello and start.
+// Messages, host to friend:  start { seed, me } · snap { s } · err { reason } · rematch
+// Messages, friend to host:  hello { me } · cmd { cmd } · rematch
 //
 // Rematch: either player can ask. When both have asked, the host picks a new
 // seed and sends start again.
@@ -76,18 +77,19 @@
   // ---- protocol (works with any connection that has on('data'), on('close') and send) ----
 
   // Host side: wait for the friend's hello, start the game, then relay orders and snapshots.
-  function serveFriend(conn, { onStart, onClose, onCommandResult, onRematchAsked }) {
-    let game = null, lastSnap = -Infinity, friend = 1, hostWants = false, friendWants = false;
+  function serveFriend(conn, { me, onStart, onClose, onCommandResult, onRematchAsked }) {
+    let game = null, lastSnap = -Infinity, friend = 1, hostWants = false, friendWants = false, them = null;
     const start = () => {
       hostWants = friendWants = false;
       lastSnap = -Infinity;
       const seed = Math.floor(Math.random() * 1e9);
-      conn.send({ type: 'start', seed });
-      game = onStart(seed);
+      conn.send({ type: 'start', seed, me: me || null });
+      game = onStart(seed, them);
     };
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'hello' && !game) {
+        them = msg.me || null;
         start();
       } else if (msg.type === 'rematch' && game && game.winner !== null) {
         friendWants = true;
@@ -120,16 +122,16 @@
   }
 
   // Friend side: say hello, then follow the host's snapshots.
-  function followHost(conn, { onStart, onSnap, onError, onClose, onRematchAsked }) {
+  function followHost(conn, { me, onStart, onSnap, onError, onClose, onRematchAsked }) {
     conn.on('data', (msg) => {
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'start') onStart(msg.seed);
+      if (msg.type === 'start') onStart(msg.seed, msg.me || null);
       else if (msg.type === 'snap') onSnap(msg.s);
       else if (msg.type === 'err') onError(msg.reason);
       else if (msg.type === 'rematch' && onRematchAsked) onRematchAsked();
     });
     conn.on('close', () => onClose && onClose());
-    conn.send({ type: 'hello' });
+    conn.send({ type: 'hello', me: me || null });
     return {
       send(cmd) { conn.send({ type: 'cmd', cmd }); },
       requestRematch() { conn.send({ type: 'rematch' }); },

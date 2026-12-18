@@ -7,7 +7,8 @@
 
   const COLS = SIDE_W / CELL;
   const ROWS = H / CELL;
-  const STAT_KEYS = ['sendGold', 'towerGold', 'built', 'kills', 'livesLost', 'incomeGold', 'bountyGold', 'peakIncome', 'mineGold'];
+  const STAT_KEYS = ['sendGold', 'towerGold', 'built', 'kills', 'livesLost', 'incomeGold', 'bountyGold', 'peakIncome', 'mineGold',
+    'minesBuilt', 'dragonsSent', 'dragonKills', 'archerDragonKills'];
 
   // ---- geometry helpers -------------------------------------------------
   function segDist(px, py, ax, ay, bx, by) {
@@ -76,7 +77,8 @@
         index: i, gold: RULES.startGold, income: RULES.baseIncome,
         lives: RULES.lives, nextPath: 0, sent: 0, kills: 0,
         // End-of-match numbers.
-        stats: { sendGold: 0, towerGold: 0, built: 0, kills: 0, livesLost: 0, incomeGold: 0, bountyGold: 0, peakIncome: RULES.baseIncome, mineGold: 0 },
+        stats: { sendGold: 0, towerGold: 0, built: 0, kills: 0, livesLost: 0, incomeGold: 0, bountyGold: 0, peakIncome: RULES.baseIncome, mineGold: 0,
+          minesBuilt: 0, dragonsSent: 0, dragonKills: 0, archerDragonKills: 0 },
       }));
       this.towers = [];
       this.monsters = [];
@@ -113,6 +115,7 @@
       player.gold -= def.cost;
       player.stats.towerGold += def.cost;
       player.stats.built++;
+      if (type === 'mine') player.stats.minesBuilt++;
       const t = {
         id: this.nextId++, side: player.index, type, col, row, level: 1, spent: def.cost, cooldown: 0, buff: 1,
         x: player.index * SIDE_W + col * CELL + CELL / 2, y: row * CELL + CELL / 2,
@@ -164,6 +167,7 @@
       player.income += def.income;
       player.sent++;
       player.stats.sendGold += def.cost;
+      if (type === 'dragon') player.stats.dragonsSent++;
       // One monster per send, alternating between the two paths.
       this.enqueue(1 - player.index, player.nextPath, type, player.index, 0);
       player.nextPath ^= 1;
@@ -444,6 +448,8 @@
       const def = MONSTERS[m.type];
       if (expose) { m.expose = m.exposeUntil > this.t ? Math.max(m.expose, expose) : expose; m.exposeUntil = this.t + 3; }
       const extra = m.exposeUntil > this.t ? m.expose : 0;
+      // Remember which kinds of tower hit it (for achievements).
+      if (tower) (m.hitBy = m.hitBy || new Set()).add(tower.type);
       // Armor class: 150% against its weakness, 75% when resisted, else 100%.
       const row = TD.DAMAGE_TABLE[attack];
       // Slayer Tower: bonus against its prey class.
@@ -462,6 +468,10 @@
       defender.kills++;
       defender.stats.kills++;
       defender.stats.bountyGold += def.bounty;
+      if (m.type === 'dragon') {
+        defender.stats.dragonKills++;
+        if (m.hitBy && m.hitBy.size === 1 && m.hitBy.has('archer')) defender.stats.archerDragonKills++;
+      }
       this.effects.push({ kind: 'float', x: m.x, y: m.y - 10, text: '+' + def.bounty, until: this.t + 0.8, born: this.t });
       this.effects.push({ kind: 'poof', x: m.x, y: m.y, size: def.size, color: def.color, seed: m.id, born: this.t, until: this.t + 0.5 });
       for (const o of this.monsters) {

@@ -62,3 +62,27 @@ button .key { float: right; font-size: 11px; color: #8b7e66; }
 #end-status { min-height: 1.2em; color: #9fd47a; }
 
 .rage { color: #ff5a3c; }
+
+/* profile, achievements, skins, records */
+.profile-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin: 10px 0 4px; padding: 8px; background: #1a1610; border-radius: 8px; }
+.profile-bar input { font: inherit; width: 130px; padding: 4px 6px; background: #15130f; color: #eee; border: 1px solid #5c4a33; border-radius: 4px; }
+.profile-buttons { display: flex; gap: 6px; }
+.rank { font-weight: 700; }
+.gems { color: #80deea; font-weight: 700; }
+.card.wide { max-width: 760px; width: 92vw; max-height: 88vh; overflow: auto; text-align: left; }
+.card.wide h1 { text-align: center; }
+.ach { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #3a3022; }
+.ach .tier { font-size: 11px; font-weight: 700; text-transform: uppercase; width: 78px; }
+.ach .what { flex: 1; }
+.ach .what b { display: block; }
+.ach.locked { opacity: 0.5; }
+.ach .got { color: #9fd47a; font-size: 12px; }
+.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.skin { text-align: center; padding: 8px; }
+.skin canvas { width: 96px; height: 96px; background: #2f4a25; border-radius: 6px; display: block; margin: 0 auto 6px; aspect-ratio: auto; border: none; }
+.skin.on { outline: 2px solid #ffd54f; }
+#end-rewards { margin: 6px 0; }
+#end-rewards .new { color: #ffd54f; }
+.record { margin: 4px 0; }
+#end .card { max-height: 94vh; overflow: auto; }
+#end-rewards .ach { text-align: left; }
