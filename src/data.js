@@ -66,12 +66,12 @@
     footman: { name: 'Footman', cost: 10, income: 2, hp: 65,  speed: 45, armor: 'magic', bounty: 2, leak: 1, size: 7,  color: '#64b5f6' },
     grunt:   { name: 'Grunt',   cost: 20, income: 4, hp: 135, speed: 45, armor: 'leather', bounty: 3, leak: 1, size: 9,  color: '#66bb6a' },
     archer:  { name: 'Archer',  cost: 40, income: 8, hp: 220, speed: 55, armor: 'leather', bounty: 5, leak: 1, size: 8,  color: '#ffb74d' },
-    bat:     { name: 'Bat',     cost: 75, income: 15, hp: 270, speed: 70, armor: 'beast', bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
-    ogre:    { name: 'Ogre',        cost: 120,  income: 24,  hp: 550,  speed: 35,  armor: 'plate', bounty: 12,  leak: 2, size: 12, color: '#8d6e63' },
-    wolf:    { name: 'Wolf Rider',  cost: 240,  income: 48,  hp: 770,  speed: 100, armor: 'leather', bounty: 20,  leak: 2, size: 10, color: '#a1887f' },
-    gryphon: { name: 'Gryphon',     cost: 480,  income: 96,  hp: 11475, speed: 55,  armor: 'beast', bounty: 35,  leak: 3, size: 12, color: '#ffca28', flying: true },
-    necro:   { name: 'Necromancer', cost: 960,  income: 192,  hp: 15300, speed: 35,  armor: 'cloth', bounty: 60,  leak: 3, size: 12, color: '#7e57c2', healAura: 60 },
-    dragon:  { name: 'Dragon',      cost: 1920, income: 384, hp: 54000, speed: 40,  armor: 'beast', bounty: 120, leak: 5, size: 16, color: '#e53935', flying: true },
+    bat:     { name: 'Bat',     cost: 75, income: 10, hp: 270, speed: 70, armor: 'beast', bounty: 7, leak: 2, size: 9,  color: '#9575cd', flying: true },
+    ogre:    { name: 'Ogre',        cost: 120,  income: 13,  hp: 550,  speed: 35,  armor: 'plate', bounty: 12,  leak: 2, size: 12, color: '#8d6e63' },
+    wolf:    { name: 'Wolf Rider',  cost: 240,  income: 21,  hp: 770,  speed: 100, armor: 'leather', bounty: 20,  leak: 2, size: 10, color: '#a1887f' },
+    gryphon: { name: 'Gryphon',     cost: 480,  income: 37,  hp: 11475, speed: 55,  armor: 'beast', bounty: 35,  leak: 3, size: 12, color: '#ffca28', flying: true },
+    necro:   { name: 'Necromancer', cost: 960,  income: 69,  hp: 15300, speed: 35,  armor: 'cloth', bounty: 60,  leak: 3, size: 12, color: '#7e57c2', healAura: 60 },
+    dragon:  { name: 'Dragon',      cost: 1920, income: 133, hp: 54000, speed: 40,  armor: 'beast', bounty: 120, leak: 5, size: 16, color: '#e53935', flying: true },
   };
 
   // Attack types against armor classes: the damage multiplier.
